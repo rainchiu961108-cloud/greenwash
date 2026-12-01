@@ -1606,7 +1606,7 @@ components.html(
                 doc.head.appendChild(m);
             }
 
-            var TARGET_VERSION = 6;
+            var TARGET_VERSION = 7;
             if (win.__gwFxVersion === TARGET_VERSION) {
                 if (typeof win.__gwFxRefresh === "function") {
                     win.__gwFxRefresh();
@@ -1626,7 +1626,7 @@ components.html(
                 "use strict";
                 var win = window;
                 var doc = document;
-                win.__gwFxVersion = 6;
+                win.__gwFxVersion = 7;
 
                 var cleanups = [];
                 var on = function(target, type, fn, opts) {
@@ -1658,12 +1658,12 @@ components.html(
                     });
                 }, { passive: true });
 
-                // 2. 真實 2D 物理水波紋（掛於 document.body 外層，完全跟隨游標軌跡擴散）
+                // 2. 真實 2D 物理水波紋（掛於 document.body 外層，固定時間步長慢速柔和水波跟隨游標擴散）
                 var canvas = doc.getElementById("gw-water-ripple-canvas");
                 if (!canvas && doc.body) {
                     canvas = doc.createElement("canvas");
                     canvas.id = "gw-water-ripple-canvas";
-                    canvas.style.cssText = "position:fixed;pointer-events:none;z-index:99999;border-radius:999px;opacity:0;transition:opacity 0.2s ease;mix-blend-mode:screen;";
+                    canvas.style.cssText = "position:fixed;pointer-events:none;z-index:99999;border-radius:999px;opacity:0;transition:opacity 0.45s ease;mix-blend-mode:screen;";
                     doc.body.appendChild(canvas);
                 }
                 var ctx = canvas ? canvas.getContext("2d") : null;
@@ -1676,10 +1676,12 @@ components.html(
 
                 var prev = new Float32Array(W * H);
                 var curr = new Float32Array(W * H);
-                var damping = 0.942;
+                var damping = 0.966;
                 var activeBtn = null;
                 var hovering = false;
                 var waveRaf = null;
+                var lastStepTs = 0;
+                var STEP_MS = 32;
 
                 var syncCanvasRect = function() {
                     if (!canvas || !activeBtn || !doc.contains(activeBtn)) return false;
@@ -1701,18 +1703,28 @@ components.html(
                             if (x <= 1 || x >= W - 2) continue;
                             var d = Math.hypot(x - cx, y - cy);
                             if (d <= radius) {
-                                curr[y * W + x] += strength * (1 - d / radius);
+                                var amp = strength * (1 - d / radius);
+                                prev[y * W + x] += amp;
+                                curr[y * W + x] += amp;
                             }
                         }
                     }
                 };
 
-                var stepWave = function() {
+                var stepWave = function(ts) {
                     if (!ctx) return;
                     if (activeBtn && !syncCanvasRect()) {
                         hovering = false;
                         activeBtn = null;
                     }
+                    if (ts && lastStepTs && (ts - lastStepTs < STEP_MS)) {
+                        if ((hovering || activeBtn) && waveRaf !== null) {
+                            waveRaf = win.requestAnimationFrame(stepWave);
+                        }
+                        return;
+                    }
+                    lastStepTs = ts || win.performance.now();
+
                     var img = ctx.createImageData(W, H);
                     var data = img.data;
                     var energy = 0;
@@ -1720,14 +1732,15 @@ components.html(
                     for (var y = 1; y < H - 1; y++) {
                         for (var x = 1; x < W - 1; x++) {
                             var idx = y * W + x;
-                            var next = ((prev[idx - 1] + prev[idx + 1] + prev[idx - W] + prev[idx + W]) * 0.5 - curr[idx]) * damping;
+                            var avg = (prev[idx - 1] + prev[idx + 1] + prev[idx - W] + prev[idx + W]) * 0.25;
+                            var next = ((prev[idx] * 2 - curr[idx]) + (avg - prev[idx]) * 0.36) * damping;
                             curr[idx] = next;
                             energy += Math.abs(next);
 
                             var dx = curr[idx + 1] - curr[idx - 1];
                             var dy = curr[idx + W] - curr[idx - W];
-                            var caustic = Math.max(0, (dx * 0.65 + dy * 0.85) * 1.55);
-                            var alpha = Math.min(225, Math.floor(caustic * 235 + Math.abs(next) * 96));
+                            var caustic = Math.max(0, (dx * 0.65 + dy * 0.85) * 2.1);
+                            var alpha = Math.min(220, Math.floor(caustic * 235 + Math.abs(next) * 110));
 
                             var p = idx * 4;
                             data[p] = 255;
@@ -1747,6 +1760,7 @@ components.html(
                     } else {
                         ctx.clearRect(0, 0, W, H);
                         canvas.style.opacity = "0";
+                        lastStepTs = 0;
                         waveRaf = null;
                     }
                 };
@@ -1764,7 +1778,7 @@ components.html(
                     var r = btn.getBoundingClientRect();
                     var cx = ((e.clientX - r.left) / Math.max(1, r.width)) * W;
                     var cy = ((e.clientY - r.top) / Math.max(1, r.height)) * H;
-                    dropWave(cx, cy, 4, strength);
+                    dropWave(cx, cy, 6, strength);
                     canvas.style.opacity = "1";
                     if (!waveRaf) waveRaf = win.requestAnimationFrame(stepWave);
                 };
@@ -1774,17 +1788,17 @@ components.html(
                     if (!btn) return;
                     hovering = true;
                     lastRippleTs = win.performance.now();
-                    triggerFromEvent(btn, e, 1.75);
+                    triggerFromEvent(btn, e, 0.95);
                 }, { passive: true });
 
                 var handleBtnMove = function(e) {
                     var btn = findPrimaryBtn(e.target);
                     if (btn) {
                         var now = win.performance.now();
-                        if (now - lastRippleTs < 12) return;
+                        if (now - lastRippleTs < 42) return;
                         lastRippleTs = now;
                         hovering = true;
-                        triggerFromEvent(btn, e, 1.0);
+                        triggerFromEvent(btn, e, 0.42);
                     } else if (hovering) {
                         hovering = false;
                     }
@@ -1998,38 +2012,68 @@ components.html(
 st.markdown(
     """<style>
 :root{color-scheme:light}
+@keyframes gwWarmMistA{
+  0%{transform:translate3d(0%,0%,0) scale(1);opacity:.78}
+  23%{transform:translate3d(-7%,4%,0) scale(1.07);opacity:.94}
+  47%{transform:translate3d(-3%,11%,0) scale(.96);opacity:.66}
+  71%{transform:translate3d(5%,6%,0) scale(1.1);opacity:.9}
+  100%{transform:translate3d(0%,0%,0) scale(1);opacity:.78}
+}
+@keyframes gwWarmMistB{
+  0%{transform:translate3d(0%,0%,0) scale(1);opacity:.65}
+  31%{transform:translate3d(6%,-5%,0) scale(1.09);opacity:.88}
+  58%{transform:translate3d(-6%,-3%,0) scale(.94);opacity:.58}
+  83%{transform:translate3d(-2%,7%,0) scale(1.06);opacity:.82}
+  100%{transform:translate3d(0%,0%,0) scale(1);opacity:.65}
+}
 .stApp{
-  background:radial-gradient(760px 520px at 78% 10%,rgba(255,240,202,.78),rgba(255,232,182,.28) 42%,transparent 72%),
-             radial-gradient(640px 640px at 6% 30%,rgba(56,65,74,.14),transparent 62%),
+  background:radial-gradient(640px 640px at 6% 30%,rgba(56,65,74,.14),transparent 62%),
              linear-gradient(135deg,#D8DDE2 0%,#E3DFD9 48%,#CDD3DA 100%)!important;
   color:#222830!important;
 }
-header[data-testid="stHeader"]{background:transparent!important}
+.stApp::before,.stApp::after{
+  content:"";position:fixed;inset:-22%;pointer-events:none;z-index:0;
+}
+.stApp::before{
+  background:radial-gradient(680px 460px at 78% 14%,rgba(255,238,194,.72),rgba(255,230,175,.28) 44%,transparent 72%);
+  animation:gwWarmMistA 26s ease-in-out infinite;
+}
+.stApp::after{
+  background:radial-gradient(560px 400px at 62% 24%,rgba(255,244,212,.58),rgba(255,232,184,.18) 48%,transparent 75%);
+  animation:gwWarmMistB 37s ease-in-out infinite;
+}
+[data-testid="stAppViewContainer"],[data-testid="stMain"]{position:relative;z-index:1}
+header[data-testid="stHeader"]{background:transparent!important;border-bottom:none!important;box-shadow:none!important}
+[data-testid="stDecoration"]{display:none!important}
 [data-testid="stToolbar"]{opacity:.65}
 section[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!important}
-.block-container{padding-top:.85rem!important;padding-bottom:2rem!important;max-width:1320px!important}
+.block-container{padding-top:2.65rem!important;padding-bottom:2rem!important;max-width:1320px!important}
 @media (min-width:769px){.block-container{padding-bottom:115px!important}}
 
-/* 頂部深炭灰建築感玻璃導覽列（帶暖香檳燈光下緣） */
+/* 頂部偏淺冷石板灰玻璃導覽列（帶暖香檳燈光下緣，與下方卡片區隔又不沉重） */
 .top-nav-anchor{display:none}
 [data-testid="stHorizontalBlock"]:has(.top-nav-anchor){
-  background:rgba(48,55,63,.88);
+  background:rgba(92,102,114,.84);
   backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
-  border:1px solid rgba(255,255,255,.14);
+  border:1px solid rgba(255,255,255,.24);
   border-radius:16px;
-  padding:.62rem 1.05rem;
+  padding:.78rem 1.25rem!important;
   margin-bottom:1.15rem;
   align-items:center;
-  box-shadow:0 8px 24px rgba(24,30,36,.16),inset 0 -1px 0 rgba(255,236,194,.35);
+  box-shadow:0 8px 24px rgba(34,40,48,.12),inset 0 -1px 0 rgba(255,236,194,.42);
 }
-.top-brand{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap}
+[data-testid="stHorizontalBlock"]:has(.top-nav-anchor) .stElementContainer,
+[data-testid="stHorizontalBlock"]:has(.top-nav-anchor) [data-testid="stMarkdownContainer"]{
+  margin:0!important;padding:0!important;
+}
+.top-brand{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;line-height:1}
 .brand-badge{
-  width:32px;height:32px;border-radius:10px;
+  width:36px;height:36px;border-radius:10px;
   display:inline-flex;align-items:center;justify-content:center;
-  background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.18);font-size:1rem
+  background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.24);font-size:1.1rem;flex-shrink:0
 }
-.brand-title{margin:0;font-size:1.12rem;font-weight:700;letter-spacing:.2px;color:#FFFFFF;line-height:1.2}
-.brand-sub{font-size:.76rem;color:#D1D5DB;margin-left:.15rem}
+.brand-title{margin:0;font-size:1.22rem;font-weight:700;letter-spacing:.2px;color:#FFFFFF;line-height:1.25}
+.brand-sub{font-size:.82rem;color:#E2E8F0;margin-left:.2rem;line-height:1.25}
 
 /* 深炭導覽列內的 Popover 按鈕（高對比微霧炭灰膠囊） */
 [data-testid="stHorizontalBlock"]:has(.top-nav-anchor) [data-testid="stPopover"] button,
@@ -2086,7 +2130,7 @@ section[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!i
 
 /* 主舞台各類玻璃卡片 */
 .guide-hero{border-radius:14px;padding:1.15rem 1.35rem;margin-bottom:.95rem}
-.guide-kicker{font-size:.73rem;font-weight:700;letter-spacing:1.5px;color:#5A686E;margin-bottom:.3rem;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.guide-kicker{font-size:.82rem;font-weight:700;letter-spacing:1.5px;color:#5A686E;margin-bottom:.32rem;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 .guide-hero h3{margin:0 0 .35rem;font-size:1.16rem;color:#1F262E}
 .guide-hero p{margin:0;font-size:.9rem;line-height:1.62;color:#3E4752}
 
@@ -2166,21 +2210,23 @@ section[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!i
 @media (max-width:768px){
   .h-deck-panel,.h-deck-panel-wide{flex:0 0 100%;min-width:100%;min-height:auto;padding:1.1rem 1.15rem}
 }
-.h-panel-title{margin:0 0 .85rem;font-size:1.22rem;font-weight:700;color:#1F262E;line-height:1.35}
-.h-panel-lead{margin:0;font-size:.95rem;line-height:1.72;color:#3E4752}
+.h-panel-title{margin:0 0 .9rem;font-size:1.46rem;font-weight:700;color:#1F262E;line-height:1.35}
+.h-panel-lead{margin:0;font-size:1.12rem;line-height:1.8;color:#3E4752}
 .h-panel-lead strong{color:#1F262E}
-.h-panel-foot{margin-top:1.1rem;padding-top:.8rem;border-top:1px solid rgba(42,49,56,.1);font-size:.8rem;line-height:1.58;color:#5A646E}
+.h-panel-foot{margin-top:1.1rem;padding-top:.85rem;border-top:1px solid rgba(42,49,56,.1);font-size:.88rem;line-height:1.62;color:#5A646E}
 .h-item{
   background:rgba(255,253,249,.56);border:1px solid rgba(42,49,56,.09);
   border-left-width:3px!important;border-radius:11px;
-  padding:.72rem .9rem;margin-bottom:.65rem;
+  padding:.75rem .95rem;margin-bottom:.65rem;
 }
 .h-item:last-child{margin-bottom:0}
-.h-item-title{font-size:.92rem;font-weight:700;color:#1F262E;margin-bottom:.22rem}
-.h-item-body{font-size:.85rem;line-height:1.55;color:#3E4752}
+.h-item-title{font-size:1.06rem;font-weight:700;color:#1F262E;margin-bottom:.25rem}
+.h-item-body{font-size:.95rem;line-height:1.62;color:#3E4752}
 .h-item-body strong{color:#1F262E}
 .h-eco-2x2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}
-.h-eco-2x2 .h-item{margin-bottom:0}
+.h-eco-2x2 .h-item{margin-bottom:0;padding:.68rem .85rem}
+.h-eco-2x2 .h-item-title{font-size:.98rem}
+.h-eco-2x2 .h-item-body{font-size:.88rem;line-height:1.52}
 
 .h-uni-scroll{
   display:flex;align-items:center;gap:6px;margin-top:6px;height:24px;padding:0 5px;
@@ -2291,7 +2337,7 @@ section[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!i
 .gw-fixed-dock [data-testid="stVerticalBlock"],[data-testid="stVerticalBlockBorderWrapper"]:has(.gw-dock-anchor) [data-testid="stVerticalBlock"]{gap:0!important}
 .gw-fixed-dock .stElementContainer,[data-testid="stVerticalBlockBorderWrapper"]:has(.gw-dock-anchor) .stElementContainer{margin-bottom:0!important}
 
-/* 指令列內輸入控件暖灰透明化 */
+/* 指令列內輸入控件：內嵌區別感霧灰膠囊輸入槽 */
 [data-testid="stTextInput"] div,
 [data-testid="stTextInputRootElement"],
 [data-testid="stTextInputRootElement"] > div,
@@ -2310,13 +2356,27 @@ section[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!i
   border:none!important;
   box-shadow:none!important;
 }
+.gw-fixed-dock [data-testid="stTextInputRootElement"]{
+  background:rgba(216,220,226,.56)!important;
+  background-color:rgba(216,220,226,.56)!important;
+  border:1px solid rgba(42,49,56,.14)!important;
+  border-radius:999px!important;
+  padding:2px 14px!important;
+  box-shadow:inset 0 1px 3px rgba(34,40,48,.06)!important;
+  transition:background .2s ease,border-color .2s ease!important;
+}
+.gw-fixed-dock [data-testid="stTextInputRootElement"]:focus-within{
+  background:rgba(255,253,248,.90)!important;
+  background-color:rgba(255,253,248,.90)!important;
+  border-color:rgba(214,158,72,.58)!important;
+}
 [data-testid="stNumberInput"] [data-baseweb="base-input"],
 [data-testid="stTextArea"] [data-baseweb="textarea"]{
   background:rgba(227,224,218,.78)!important;
   border:1px solid rgba(42,49,56,.14)!important;
   border-radius:12px!important;
 }
-.gw-fixed-dock [data-testid="stTextInput"] input{padding-left:8px!important;font-size:.9rem!important}
+.gw-fixed-dock [data-testid="stTextInput"] input{padding-left:2px!important;font-size:.92rem!important}
 [data-testid="stTextInput"] input::placeholder,[data-testid="stTextArea"] textarea::placeholder{
   color:#5A646E!important;-webkit-text-fill-color:#5A646E!important;opacity:.9!important;
 }
