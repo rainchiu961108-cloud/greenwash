@@ -2654,8 +2654,9 @@ section[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!i
   box-shadow:0 8px 24px rgba(34,40,48,.12),inset 0 -1px 0 rgba(255,236,194,.42);
 }
 [data-testid="stHorizontalBlock"]:has(.top-nav-anchor) .stElementContainer,
-[data-testid="stHorizontalBlock"]:has(.top-nav-anchor) [data-testid="stMarkdownContainer"]{
-  margin:0!important;padding:0!important;
+[data-testid="stHorizontalBlock"]:has(.top-nav-anchor) [data-testid="stMarkdownContainer"],
+[data-testid="stHorizontalBlock"]:has(.top-nav-anchor) [data-testid="stMarkdownContainer"] p{
+  margin:0!important;padding:0!important;line-height:1!important;
 }
 .top-brand{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;line-height:1}
 .brand-badge{
@@ -2666,8 +2667,10 @@ section[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!i
 .brand-logo-img{width:22px;height:22px;display:block;object-fit:contain}
 .brand-title{margin:0;font-size:1.22rem;font-weight:700;letter-spacing:.2px;color:#FFFFFF;line-height:1.25}
 .brand-sub{font-size:.82rem;color:#E2E8F0;margin-left:.2rem;line-height:1.25}
+.gw-nav-btn-wrap{display:flex;align-items:center;width:100%;margin:0;padding:0}
 .gw-nav-about-btn{
-  width:100%;height:38px;padding:0 14px;border-radius:999px;
+  width:100%;height:2.5rem!important;min-height:2.5rem!important;box-sizing:border-box;
+  padding:0 14px;border-radius:999px;
   display:inline-flex;align-items:center;justify-content:center;gap:6px;
   background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.18);
   color:#F8FAFC;font-size:.82rem;font-weight:600;line-height:1;
@@ -2685,6 +2688,7 @@ section[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!i
 [data-testid="stHorizontalBlock"]:has(.top-nav-anchor) [data-testid="stPopoverButton"],
 [data-testid="stHorizontalBlock"]:has(.top-nav-anchor) .stButton button,
 [data-testid="stHorizontalBlock"]:has(.top-nav-anchor) [data-testid="stBaseButton-secondary"]{
+  height:2.5rem!important;min-height:2.5rem!important;box-sizing:border-box;
   background:rgba(255,255,255,.10)!important;
   border:1px solid rgba(255,255,255,.18)!important;
   color:#F8FAFC!important;
@@ -3354,7 +3358,7 @@ with nav_hist:
 
 with nav_info:
     st.markdown(
-        '<button type="button" class="gw-nav-about-btn" data-gw-open-about="1">ℹ️ 簡介</button>',
+        '<div class="gw-nav-btn-wrap"><button type="button" class="gw-nav-about-btn" data-gw-open-about="1">ℹ️ 簡介</button></div>',
         unsafe_allow_html=True,
     )
 
