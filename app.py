@@ -1,4 +1,6 @@
 import base64
+import hashlib
+import hmac
 import html
 import io
 import json
@@ -6,8 +8,12 @@ import os
 import queue
 import random
 import re
+import secrets
 import threading
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
 from dotenv import load_dotenv
@@ -36,6 +42,7 @@ FIRST_TOKEN_TIMEOUT_SEC = 70.0  # 僅在「尚未出現任何可見文字」前�
 STREAM_CHUNK_STALL_SEC = 45.0   # 開始跳字後取消總時限，僅防單次連線完全卡死超過 45 秒
 SDK_REQUEST_TIMEOUT_MS = 300000 # 底層連線放寬至 5 分鐘，確保跳字後可完整生成整份報告
 MAX_HISTORY_ITEMS = 5
+MAX_CLOUD_HISTORY_ITEMS = 30
 
 WORD_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 _BR_TAG_RE = re.compile(r"<br\s*/?>", re.IGNORECASE)
@@ -208,6 +215,246 @@ def load_api_keys(env_mtime: float) -> tuple[str, ...]:
         for k in str(raw).split(",")
         if k.strip() and k.strip() != "你的API_Key貼在這裡"
     )
+
+
+@st.cache_data(show_spinner=False, max_entries=4)
+def load_supabase_config(env_mtime: float) -> tuple[str, str]:
+    """讀取 Supabase URL 與密鑰（相容 .env 與雲端 st.secrets，並自動標準化 /rest/v1 後綴）"""
+    load_dotenv(override=True)
+    raw_url = os.getenv("SUPABASE_URL") or ""
+    raw_key = os.getenv("SUPABASE_KEY") or ""
+    if not raw_url or not raw_key:
+        try:
+            raw_url = raw_url or str(st.secrets.get("SUPABASE_URL") or "")
+            raw_key = raw_key or str(st.secrets.get("SUPABASE_KEY") or "")
+        except Exception:
+            pass
+    url = str(raw_url).strip().rstrip("/")
+    if url.endswith("/rest/v1"):
+        url = url[:-8].rstrip("/")
+    key = str(raw_key).strip()
+    if "你的專案" in url or "你的Supabase" in key:
+        return "", ""
+    return url, key
+
+
+def _hash_password(password: str, salt_hex: str | None = None) -> str:
+    """使用 PBKDF2-HMAC-SHA256 對使用者密碼加鹽雜湊（不存明碼）"""
+    salt = bytes.fromhex(salt_hex) if salt_hex else secrets.token_bytes(16)
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, 210_000)
+    return f"pbkdf2_sha256${salt.hex()}${dk.hex()}"
+
+
+def _verify_password(password: str, stored_hash: str) -> bool:
+    """以常數時間比對 PBKDF2 密碼雜湊，防範計時攻擊"""
+    parts = str(stored_hash or "").split("$")
+    if len(parts) != 3 or parts[0] != "pbkdf2_sha256":
+        return False
+    try:
+        expected = _hash_password(password, parts[1])
+    except Exception:
+        return False
+    return hmac.compare_digest(expected, stored_hash)
+
+
+def _validate_credentials(raw_username: str, raw_password: str) -> tuple[str, str, str]:
+    """驗證簡易帳號代號與密碼格式，回傳 (標準化帳號, 密碼, 錯誤訊息)"""
+    uname = str(raw_username or "").strip().lower()
+    pwd = str(raw_password or "")
+    if len(uname) < 2 or len(uname) > 24:
+        return "", "", "帳號代號長度請介於 2～24 個字元。"
+    if any(ch.isspace() or ch in "\"'\\/?&#" for ch in uname):
+        return "", "", "帳號代號請勿包含空白或特殊符號（可用中英文、數字、底線或連字號）。"
+    if len(pwd) < 4 or len(pwd) > 64:
+        return "", "", "密碼長度請至少 4 個字元（最多 64 字元）。"
+    return uname, pwd, ""
+
+
+def _supabase_request(
+    sb_url: str,
+    sb_key: str,
+    method: str,
+    path_and_query: str,
+    payload: dict | list | None = None,
+    prefer: str | None = None,
+    timeout: float = 10.0,
+) -> tuple[bool, object, str]:
+    """透過 Supabase PostgREST 執行後端安全讀寫（相容新版 sb_secret_ 與舊版 JWT 金鑰）"""
+    if not sb_url or not sb_key:
+        return False, None, "尚未設定雲端資料庫連線資訊"
+    headers = {
+        "apikey": sb_key,
+        "Accept": "application/json",
+        "User-Agent": "greenwash-streamlit-backend/1.0",
+    }
+    # 新版 sb_secret_ 非 JWT，僅放 apikey 標頭（放 Bearer 會被拒 401）；舊版 eyJ... JWT 需雙附
+    if sb_key.startswith("eyJ"):
+        headers["Authorization"] = f"Bearer {sb_key}"
+    if prefer:
+        headers["Prefer"] = prefer
+    data_bytes = None
+    if payload is not None:
+        headers["Content-Type"] = "application/json"
+        data_bytes = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+
+    req = urllib.request.Request(
+        f"{sb_url}/rest/v1/{path_and_query.lstrip('/')}",
+        data=data_bytes,
+        headers=headers,
+        method=method.upper(),
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read().decode("utf-8", errors="replace").strip()
+            return True, (json.loads(raw) if raw else None), ""
+    except urllib.error.HTTPError as e:
+        body = e.read().decode("utf-8", errors="replace")
+        if e.code == 409 or "23505" in body:
+            return False, None, "DUPLICATE"
+        if "42501" in body or "permission denied" in body.lower():
+            return False, None, "PERMISSION_DENIED"
+        if e.code == 540 or "paused" in body.lower():
+            return False, None, "PROJECT_PAUSED"
+        return False, None, f"HTTP {e.code}：{body[:140]}"
+    except Exception as e:
+        return False, None, f"連線失敗：{e}"
+
+
+def _format_supabase_err(err_code: str, fallback: str) -> str:
+    """將資料庫錯誤代碼轉為親切的繁體中文指引"""
+    if err_code == "PERMISSION_DENIED":
+        return "Supabase 尚未授權資料表權限給 service_role，請至 SQL Editor 執行三行 GRANT 授權指令。"
+    if err_code == "PROJECT_PAUSED":
+        return "Supabase 免費資料庫因超過 7 天未連線已暫停休眠，請至 Supabase 後台點 Restore 喚醒。"
+    return fallback if not err_code else f"{fallback}（{err_code}）"
+
+
+def register_cloud_user(sb_url: str, sb_key: str, raw_username: str, raw_password: str) -> tuple[bool, str, str]:
+    """建立簡易自創帳號（免綁定第三方信箱或 Google）"""
+    uname, pwd, val_err = _validate_credentials(raw_username, raw_password)
+    if val_err:
+        return False, "", val_err
+    ok, _, err = _supabase_request(
+        sb_url,
+        sb_key,
+        "POST",
+        "gw_users",
+        payload={"username": uname, "password_hash": _hash_password(pwd)},
+        prefer="return=minimal",
+    )
+    if not ok:
+        if err == "DUPLICATE":
+            return False, "", "這個帳號代號已經有人使用囉，請切換「🔑 登入」或換一組代號。"
+        return False, "", _format_supabase_err(err, "建立帳號失敗")
+    return True, uname, f"帳號「{uname}」建立成功，已自動登入並開啟雲端同步！"
+
+
+def login_cloud_user(sb_url: str, sb_key: str, raw_username: str, raw_password: str) -> tuple[bool, str, str]:
+    """驗證簡易帳號與密碼"""
+    uname = str(raw_username or "").strip().lower()
+    pwd = str(raw_password or "")
+    if not uname or not pwd:
+        return False, "", "請輸入帳號代號與密碼。"
+    quoted = urllib.parse.quote(uname, safe="")
+    ok, rows, err = _supabase_request(
+        sb_url,
+        sb_key,
+        "GET",
+        f"gw_users?username=eq.{quoted}&select=username,password_hash&limit=1",
+    )
+    if not ok:
+        return False, "", _format_supabase_err(err, "登入連線失敗")
+    if not isinstance(rows, list) or not rows:
+        return False, "", "找不到此帳號代號，請先切換「✨ 註冊新帳號」建立。"
+    if not _verify_password(pwd, rows[0].get("password_hash", "")):
+        return False, "", "密碼不正確，請再確認一次。"
+    return True, uname, f"歡迎回來，{uname}！已載入您的雲端檢驗紀錄。"
+
+
+def fetch_cloud_records(
+    sb_url: str, sb_key: str, username: str, limit: int = MAX_CLOUD_HISTORY_ITEMS
+) -> tuple[bool, list[dict], str]:
+    """讀取指定帳號的雲端歷史檢驗紀錄（由新到舊）"""
+    quoted = urllib.parse.quote(username, safe="")
+    ok, rows, err = _supabase_request(
+        sb_url,
+        sb_key,
+        "GET",
+        f"gw_scan_records?username=eq.{quoted}"
+        f"&select=id,record_id,scan_time,label,report,elapsed,kb_text,truncated,is_online_mode,sustain_data"
+        f"&order=created_at.desc&limit={int(limit)}",
+    )
+    if not ok:
+        return False, [], _format_supabase_err(err, "讀取雲端紀錄失敗")
+    records: list[dict] = []
+    for row in rows if isinstance(rows, list) else []:
+        records.append(
+            {
+                "id": int(row.get("record_id") or row.get("id") or 0),
+                "cloud_db_id": row.get("id"),
+                "time": str(row.get("scan_time") or ""),
+                "label": str(row.get("label") or "檢驗紀錄"),
+                "report": str(row.get("report") or ""),
+                "elapsed": float(row.get("elapsed") or 0.0),
+                "kb_text": str(row.get("kb_text") or ""),
+                "truncated": bool(row.get("truncated")),
+                "is_online_mode": bool(row.get("is_online_mode")),
+                "sustain_data": row.get("sustain_data") or {},
+            }
+        )
+    return True, records, ""
+
+
+def save_cloud_record(sb_url: str, sb_key: str, username: str, rec: dict) -> tuple[bool, int | None, str]:
+    """將單筆純文字檢驗報告寫入指定帳號之雲端資料庫（絕不含照片）"""
+    payload = {
+        "username": username,
+        "record_id": int(rec.get("id") or int(time.time() * 1000)),
+        "scan_time": str(rec.get("time") or time.strftime("%H:%M:%S")),
+        "label": str(rec.get("label") or "檢驗紀錄"),
+        "report": str(rec.get("report") or ""),
+        "elapsed": float(rec.get("elapsed") or 0.0),
+        "kb_text": str(rec.get("kb_text") or ""),
+        "truncated": bool(rec.get("truncated")),
+        "is_online_mode": bool(rec.get("is_online_mode")),
+        "sustain_data": rec.get("sustain_data") or {},
+    }
+    ok, data, err = _supabase_request(
+        sb_url,
+        sb_key,
+        "POST",
+        "gw_scan_records",
+        payload=payload,
+        prefer="return=representation",
+    )
+    if not ok:
+        return False, None, _format_supabase_err(err, "雲端存檔失敗")
+    row_id = data[0].get("id") if isinstance(data, list) and data else None
+    return True, row_id, ""
+
+
+def delete_cloud_record(sb_url: str, sb_key: str, username: str, cloud_db_id: int) -> tuple[bool, str]:
+    """刪除指定帳號的單筆雲端檢驗紀錄"""
+    quoted = urllib.parse.quote(username, safe="")
+    ok, _, err = _supabase_request(
+        sb_url,
+        sb_key,
+        "DELETE",
+        f"gw_scan_records?id=eq.{int(cloud_db_id)}&username=eq.{quoted}",
+    )
+    if not ok:
+        return False, _format_supabase_err(err, "刪除紀錄失敗")
+    return True, ""
+
+
+def _sync_guest_records_to_cloud(sb_url: str, sb_key: str, username: str, guest_list: list[dict]) -> None:
+    """登入或註冊後自動把目前分頁內尚未存檔的訪客檢驗紀錄補存至雲端"""
+    for rec in reversed(guest_list):
+        if rec.get("cloud_db_id"):
+            continue
+        ok, row_id, _ = save_cloud_record(sb_url, sb_key, username, rec)
+        if ok and row_id is not None:
+            rec["cloud_db_id"] = row_id
 
 
 @st.cache_resource(show_spinner=False, max_entries=16)
@@ -1613,10 +1860,15 @@ def run_ai_analysis(
 env_path = os.path.join(BASE_DIR, ".env")
 env_mtime = os.path.getmtime(env_path) if os.path.exists(env_path) else 0.0
 API_KEYS = load_api_keys(env_mtime)
+SUPABASE_URL, SUPABASE_KEY = load_supabase_config(env_mtime)
+HAS_SUPABASE = bool(SUPABASE_URL and SUPABASE_KEY)
 invalid_key_indices: set[int] = st.session_state.setdefault("invalid_key_indices", set())
 scan_history: list[dict] = st.session_state.setdefault("scan_history", [])
 st.session_state.setdefault("current_report", None)
 st.session_state.setdefault("use_kb_toggle", True)
+st.session_state.setdefault("auth_user", None)
+st.session_state.setdefault("cloud_history", [])
+st.session_state.setdefault("auth_feedback", None)
 
 KB_FILES, KB_CHUNKS_BY_FILE, KB_WARNINGS = load_local_knowledge_bases(
     KB_FOLDER, get_kb_signature(KB_FOLDER)
@@ -2990,6 +3242,19 @@ section[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!i
   background-color:rgba(255,253,248,.90)!important;
   border-color:rgba(214,158,72,.58)!important;
 }
+[data-testid="stPopoverBody"] [data-testid="stTextInputRootElement"]{
+  background:rgba(255,253,249,.88)!important;
+  background-color:rgba(255,253,249,.88)!important;
+  border:1px solid rgba(42,49,56,.18)!important;
+  border-radius:10px!important;
+  padding:2px 10px!important;
+}
+[data-testid="stPopoverBody"] [data-testid="stTextInputRootElement"]:focus-within{
+  border-color:rgba(74,111,104,.64)!important;
+}
+[data-testid="stPopoverBody"] [data-testid="stTextInput"] button{
+  background:transparent!important;border:none!important;box-shadow:none!important;height:auto!important;min-height:0!important;
+}
 [data-testid="stNumberInput"] [data-baseweb="base-input"],
 [data-testid="stTextArea"] [data-baseweb="textarea"]{
   background:rgba(227,224,218,.78)!important;
@@ -3311,8 +3576,19 @@ body.gw-about-open #gw-about-overlay{
 </style>""",
     unsafe_allow_html=True,
 )
-# --- 頂部懸浮玻璃導覽列（整合知識庫開關、檢驗紀錄與純前端零延遲簡介頁，釋放全寬主舞台） ---
-nav_brand, nav_kb, nav_hist, nav_info = st.columns([2.5, 0.85, 0.9, 0.65], vertical_alignment="center")
+# --- 頂部懸浮玻璃導覽列（整合知識庫開關、檢驗紀錄、簡易帳號同步與純前端簡介頁） ---
+auth_user: str | None = st.session_state.get("auth_user")
+cloud_history: list[dict] = st.session_state.get("cloud_history", [])
+active_history = cloud_history if auth_user else scan_history
+
+if st.session_state.get("auth_feedback"):
+    st.toast(st.session_state.pop("auth_feedback"), icon="☁️")
+
+acc_btn_label = (
+    f"👤 {auth_user[:6]}…" if auth_user and len(auth_user) > 7 else (f"👤 {auth_user}" if auth_user else "👤 帳號")
+)
+
+nav_brand, nav_kb, nav_hist, nav_acc, nav_info = st.columns([2.25, 0.80, 0.88, 0.82, 0.65], vertical_alignment="center")
 with nav_brand:
     st.markdown(
         f"""
@@ -3346,15 +3622,122 @@ with nav_kb:
             st.warning(warn)
 
 with nav_hist:
-    with st.popover(f"🕘 紀錄 ({len(scan_history)})", use_container_width=True):
-        st.subheader("🕘 本次檢驗紀錄")
-        if scan_history:
-            for rec in scan_history:
-                if st.button(f"{rec['label']}（{rec['time']}）", key=f"hist_{rec['id']}", use_container_width=True):
-                    st.session_state["current_report"] = rec
-                    st.rerun()
+    with st.popover(f"🕘 紀錄 ({len(active_history)})", use_container_width=True):
+        if auth_user:
+            st.subheader("☁️ 雲端檢驗紀錄")
+            st.caption(f"已連結帳號 **`{auth_user}`**（僅保存文字報告，絕不存照片）")
         else:
-            st.caption("尚無檢驗紀錄；送出分析後會自動保留最近 5 筆結果。")
+            st.subheader("🕘 本次檢驗紀錄")
+
+        if active_history:
+            for idx, rec in enumerate(active_history):
+                if auth_user and rec.get("cloud_db_id"):
+                    h_load, h_del = st.columns([4.2, 0.9], vertical_alignment="center")
+                    with h_load:
+                        if st.button(
+                            f"{rec['label']}（{rec['time']}）",
+                            key=f"cloud_hist_{rec['cloud_db_id']}_{idx}",
+                            use_container_width=True,
+                        ):
+                            st.session_state["current_report"] = rec
+                            st.rerun()
+                    with h_del:
+                        if st.button("🗑️", key=f"cloud_del_{rec['cloud_db_id']}_{idx}", help="刪除此筆雲端紀錄"):
+                            del_ok, del_err = delete_cloud_record(
+                                SUPABASE_URL, SUPABASE_KEY, auth_user, int(rec["cloud_db_id"])
+                            )
+                            if del_ok:
+                                st.session_state["cloud_history"] = [
+                                    r for r in cloud_history if r.get("cloud_db_id") != rec.get("cloud_db_id")
+                                ]
+                                st.session_state["auth_feedback"] = "已從雲端刪除該筆紀錄。"
+                                st.rerun()
+                            else:
+                                st.error(del_err)
+                else:
+                    if st.button(
+                        f"{rec['label']}（{rec['time']}）",
+                        key=f"hist_{rec['id']}_{idx}",
+                        use_container_width=True,
+                    ):
+                        st.session_state["current_report"] = rec
+                        st.rerun()
+        else:
+            st.caption(
+                "這個帳號目前還沒有雲端紀錄；送出分析後就會自動永久存檔。"
+                if auth_user
+                else "尚無檢驗紀錄；送出分析後會暫存最近 5 筆結果。"
+            )
+
+        if not auth_user:
+            st.divider()
+            st.caption("💡 訪客模式關閉分頁就會清除紀錄；點右側「👤 帳號」可免費自創代號永久保存。")
+
+with nav_acc:
+    with st.popover(acc_btn_label, use_container_width=True):
+        st.subheader("👤 簡易雲端帳號")
+        if not HAS_SUPABASE:
+            st.info("目前尚未設定雲端資料庫連線資訊（`SUPABASE_URL` / `SUPABASE_KEY`），僅使用單次分頁暫存模式。")
+        elif auth_user:
+            st.markdown(f"目前登入：**`{auth_user}`**")
+            st.caption(f"☁️ 已同步 **{len(cloud_history)}** 筆紀錄（最多顯示最新 {MAX_CLOUD_HISTORY_ITEMS} 筆），關掉網頁或在手機／電腦登入同一組代號皆可讀取。")
+            if st.button("🔄 重新整理雲端紀錄", key="acc_refresh_btn", use_container_width=True):
+                ok_ref, fresh_rows, err_ref = fetch_cloud_records(SUPABASE_URL, SUPABASE_KEY, auth_user)
+                if ok_ref:
+                    st.session_state["cloud_history"] = fresh_rows
+                    st.session_state["auth_feedback"] = f"已重新同步 {len(fresh_rows)} 筆雲端紀錄。"
+                    st.rerun()
+                else:
+                    st.error(err_ref)
+            if st.button("🚪 登出帳號", key="acc_logout_btn", use_container_width=True):
+                cur_rep = st.session_state.get("current_report")
+                if isinstance(cur_rep, dict) and cur_rep.get("cloud_db_id"):
+                    st.session_state["current_report"] = None
+                st.session_state["auth_user"] = None
+                st.session_state["cloud_history"] = []
+                st.session_state["auth_feedback"] = "已登出帳號，回到免登入訪客模式。"
+                st.rerun()
+        else:
+            st.caption("免綁定 Google／信箱！隨便自創代號與密碼，跨裝置永久同步檢驗報告（絕不儲存照片）。")
+            auth_mode = st.radio(
+                "帳號操作",
+                ("🔑 登入現有帳號", "✨ 註冊新帳號"),
+                key="gw_auth_mode",
+                horizontal=True,
+                label_visibility="collapsed",
+            )
+            acc_username = st.text_input(
+                "帳號代號（2～24 字，中英文或數字皆可）",
+                key="gw_auth_user",
+                placeholder="例如：alex2026",
+            )
+            acc_password = st.text_input(
+                "密碼（至少 4 個字元）",
+                type="password",
+                key="gw_auth_pass",
+                placeholder="請輸入自訂密碼",
+            )
+            is_register_tab = auth_mode.startswith("✨")
+            submit_label = "✨ 建立帳號並開啟同步" if is_register_tab else "🔑 登入並載入紀錄"
+            if st.button(submit_label, key="gw_auth_submit_btn", type="primary", use_container_width=True):
+                if is_register_tab:
+                    ok_auth, norm_user, msg_auth = register_cloud_user(
+                        SUPABASE_URL, SUPABASE_KEY, acc_username, acc_password
+                    )
+                else:
+                    ok_auth, norm_user, msg_auth = login_cloud_user(
+                        SUPABASE_URL, SUPABASE_KEY, acc_username, acc_password
+                    )
+                if ok_auth:
+                    _sync_guest_records_to_cloud(SUPABASE_URL, SUPABASE_KEY, norm_user, scan_history)
+                    ok_fetch, cloud_rows, _ = fetch_cloud_records(SUPABASE_URL, SUPABASE_KEY, norm_user)
+                    st.session_state["auth_user"] = norm_user
+                    st.session_state["cloud_history"] = cloud_rows if ok_fetch else list(scan_history)
+                    scan_history.clear()
+                    st.session_state["auth_feedback"] = msg_auth
+                    st.rerun()
+                else:
+                    st.error(msg_auth)
 
 with nav_info:
     st.markdown(
@@ -3466,9 +3849,22 @@ with stage_container:
                 is_online_mode=is_online_mode,
             )
             if result:
+                if auth_user and HAS_SUPABASE:
+                    ok_save, row_id, err_save = save_cloud_record(SUPABASE_URL, SUPABASE_KEY, auth_user, result)
+                    if ok_save:
+                        if row_id is not None:
+                            result["cloud_db_id"] = row_id
+                        cloud_history.insert(0, result)
+                        del cloud_history[MAX_CLOUD_HISTORY_ITEMS:]
+                        st.session_state["auth_feedback"] = f"已自動同步儲存至帳號「{auth_user}」"
+                    else:
+                        scan_history.insert(0, result)
+                        del scan_history[MAX_HISTORY_ITEMS:]
+                        st.session_state["auth_feedback"] = f"報告已產生，但雲端存檔失敗：{err_save}"
+                else:
+                    scan_history.insert(0, result)
+                    del scan_history[MAX_HISTORY_ITEMS:]
                 st.session_state["current_report"] = result
-                scan_history.insert(0, result)
-                del scan_history[MAX_HISTORY_ITEMS:]
                 st.rerun()
     elif st.session_state["current_report"]:
         render_report_dashboard(st.session_state["current_report"])
