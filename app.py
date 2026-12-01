@@ -1885,6 +1885,7 @@ st.session_state.setdefault("use_kb_toggle", True)
 st.session_state.setdefault("auth_user", None)
 st.session_state.setdefault("cloud_history", [])
 st.session_state.setdefault("auth_feedback", None)
+st.session_state.setdefault("gw_history_drawer_open", False)
 
 KB_FILES, KB_CHUNKS_BY_FILE, KB_WARNINGS = load_local_knowledge_bases(
     KB_FOLDER, get_kb_signature(KB_FOLDER)
@@ -2230,7 +2231,7 @@ _PARENT_FX_HTML_TEMPLATE = """
                 doc.head.appendChild(m);
             }
 
-            var TARGET_VERSION = 11;
+            var TARGET_VERSION = 12;
             if (win.__gwFxVersion === TARGET_VERSION) {
                 if (typeof win.__gwFxRefresh === "function") {
                     win.__gwFxRefresh();
@@ -2250,7 +2251,7 @@ _PARENT_FX_HTML_TEMPLATE = """
                 "use strict";
                 var win = window;
                 var doc = document;
-                win.__gwFxVersion = 11;
+                win.__gwFxVersion = 12;
 
                 var cleanups = [];
                 var on = function(target, type, fn, opts) {
@@ -2437,7 +2438,7 @@ _PARENT_FX_HTML_TEMPLATE = """
                     }
                 }, { passive: true });
 
-                // 3. 鎖定底部懸浮指令列
+                // 3. 鎖定底部懸浮指令列與左側懸浮紀錄欄
                 var markFixedDock = function() {
                     var anchor = doc.querySelector(".gw-dock-anchor");
                     if (!anchor) return;
@@ -2446,6 +2447,40 @@ _PARENT_FX_HTML_TEMPLATE = """
                         anchor.closest('[data-testid="stVerticalBlock"]');
                     if (wrapper && !wrapper.classList.contains("gw-fixed-dock")) {
                         wrapper.classList.add("gw-fixed-dock");
+                    }
+                };
+                var histTrackTimer = 0;
+                var syncHistoryDrawer = function() {
+                    var anchor = doc.querySelector(".gw-hist-drawer-anchor");
+                    var isOpen = !!anchor;
+                    var wasOpen = !!win.__gwHistWasOpen;
+                    if (anchor) {
+                        var wrapper =
+                            anchor.closest('[data-testid="stVerticalBlockBorderWrapper"]') ||
+                            anchor.closest('[data-testid="stVerticalBlock"]');
+                        if (wrapper) {
+                            if (!wrapper.classList.contains("gw-hist-drawer")) {
+                                wrapper.classList.add("gw-hist-drawer");
+                            }
+                            if (!wasOpen && !wrapper.dataset.gwHistEntered) {
+                                wrapper.dataset.gwHistEntered = "1";
+                                wrapper.classList.add("gw-hist-entering");
+                            }
+                        }
+                        if (doc.body && !doc.body.classList.contains("gw-hist-open")) {
+                            doc.body.classList.add("gw-hist-open");
+                        }
+                    } else {
+                        if (doc.body && doc.body.classList.contains("gw-hist-open")) {
+                            doc.body.classList.remove("gw-hist-open");
+                        }
+                    }
+                    if (isOpen !== wasOpen) {
+                        win.__gwHistWasOpen = isOpen;
+                        if (histTrackTimer) win.clearTimeout(histTrackTimer);
+                        histTrackTimer = win.setTimeout(function() {
+                            if (typeof bindUniTracks === "function") bindUniTracks();
+                        }, 380);
                     }
                 };
 
@@ -2849,6 +2884,7 @@ _PARENT_FX_HTML_TEMPLATE = """
 
                 var refreshAll = function() {
                     markFixedDock();
+                    syncHistoryDrawer();
                     bindUniTracks();
                 };
                 refreshAll();
@@ -2867,6 +2903,8 @@ _PARENT_FX_HTML_TEMPLATE = """
                     if (mistRaf) win.cancelAnimationFrame(mistRaf);
                     if (revealRaf) win.cancelAnimationFrame(revealRaf);
                     if (openCheckTimer) win.clearTimeout(openCheckTimer);
+                    if (histTrackTimer) win.clearTimeout(histTrackTimer);
+                    if (doc.body) doc.body.classList.remove("gw-hist-open");
                     if (revealObs) revealObs.disconnect();
                     domObs.disconnect();
                     for (var i = 0; i < cleanups.length; i++) {
@@ -2906,8 +2944,24 @@ header[data-testid="stHeader"]{background:transparent!important;border-bottom:no
 [data-testid="stDecoration"]{display:none!important}
 [data-testid="stToolbar"]{opacity:.65}
 section[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!important}
-.block-container{padding-top:2.65rem!important;padding-bottom:2rem!important;max-width:1320px!important}
-@media (min-width:769px){.block-container{padding-bottom:115px!important}}
+.block-container{
+  padding-top:2.65rem!important;padding-bottom:2rem!important;max-width:1320px!important;
+  transition:margin-left .36s cubic-bezier(.16,1,.3,1),max-width .36s cubic-bezier(.16,1,.3,1),padding .36s cubic-bezier(.16,1,.3,1);
+}
+@media (min-width:769px){
+  .block-container{
+    padding-bottom:115px!important;
+    margin-left:max(0px,calc(50vw - 660px))!important;
+    margin-right:auto!important;
+  }
+  body.gw-hist-open .block-container{
+    margin-left:max(300px,calc(50vw - 488px))!important;
+    margin-right:auto!important;
+    max-width:min(1260px,calc(100vw - 316px))!important;
+    padding-left:1.5rem!important;
+    padding-right:2rem!important;
+  }
+}
 
 /* 頂部偏淺冷石板灰玻璃導覽列（帶暖香檳燈光下緣，與下方卡片區隔又不沉重） */
 .top-nav-anchor{display:none}
@@ -3216,14 +3270,105 @@ section[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!i
 }
 @media (min-width:769px){
   [data-testid="stVerticalBlockBorderWrapper"]:has(.gw-dock-anchor),.gw-fixed-dock{
-    position:fixed!important;bottom:16px!important;left:50%!important;
+    position:fixed!important;bottom:16px!important;left:50vw!important;
     transform:translateX(-50%)!important;
     width:min(980px,calc(100vw - 2.4rem))!important;
     z-index:95!important;margin-top:0!important;
+    transition:left .36s cubic-bezier(.16,1,.3,1),width .36s cubic-bezier(.16,1,.3,1)!important;
+  }
+  body.gw-hist-open [data-testid="stVerticalBlockBorderWrapper"]:has(.gw-dock-anchor),
+  body.gw-hist-open .gw-fixed-dock{
+    left:calc(50vw + 146px)!important;
+    width:min(940px,calc(100vw - 340px))!important;
   }
 }
 .gw-fixed-dock [data-testid="stVerticalBlock"],[data-testid="stVerticalBlockBorderWrapper"]:has(.gw-dock-anchor) [data-testid="stVerticalBlock"]{gap:0!important}
 .gw-fixed-dock .stElementContainer,[data-testid="stVerticalBlockBorderWrapper"]:has(.gw-dock-anchor) .stElementContainer{margin-bottom:0!important}
+
+/* 左側懸浮紀錄欄（窄長矩形、磨砂玻璃浮起特效、不與底部浮島重疊） */
+.gw-hist-drawer-anchor,.gw-hist-active-flag{display:none}
+[data-testid="stElementContainer"]:has(.gw-hist-active-flag),
+.stElementContainer:has(.gw-hist-active-flag){display:none!important}
+@keyframes gwHistSlideIn{
+  0%{opacity:0;transform:translate3d(-28px,0,0) scale(.97)}
+  100%{opacity:1;transform:translate3d(0,0,0) scale(1)}
+}
+[data-testid="stVerticalBlockBorderWrapper"]:has(.gw-hist-drawer-anchor),.gw-hist-drawer{
+  position:fixed!important;
+  left:16px!important;top:16px!important;bottom:16px!important;
+  width:276px!important;max-width:276px!important;
+  z-index:120!important;
+  margin:0!important;padding:.92rem .8rem 1.05rem!important;
+  border-radius:20px!important;
+  background:rgba(241,238,233,.92)!important;
+  backdrop-filter:blur(24px)!important;-webkit-backdrop-filter:blur(24px)!important;
+  border:1px solid rgba(255,255,255,.60)!important;
+  box-shadow:0 22px 52px rgba(34,40,48,.18),0 6px 16px rgba(34,40,48,.08),inset 0 1px 0 rgba(255,252,244,.95)!important;
+  overflow-y:auto!important;overflow-x:hidden!important;
+  scrollbar-width:thin;scrollbar-color:rgba(75,99,96,.42) transparent;
+}
+.gw-hist-drawer.gw-hist-entering{
+  animation:gwHistSlideIn .34s cubic-bezier(.16,1,.3,1) both;
+}
+[data-testid="stVerticalBlockBorderWrapper"]:has(.gw-hist-drawer-anchor)::-webkit-scrollbar,
+.gw-hist-drawer::-webkit-scrollbar{width:5px}
+[data-testid="stVerticalBlockBorderWrapper"]:has(.gw-hist-drawer-anchor)::-webkit-scrollbar-thumb,
+.gw-hist-drawer::-webkit-scrollbar-thumb{background:rgba(75,99,96,.38);border-radius:999px}
+@media (max-width:768px){
+  [data-testid="stVerticalBlockBorderWrapper"]:has(.gw-hist-drawer-anchor),.gw-hist-drawer{
+    left:12px!important;top:12px!important;bottom:12px!important;
+    width:min(300px,calc(100vw - 24px))!important;
+    max-width:calc(100vw - 24px)!important;
+    z-index:160!important;
+  }
+}
+.gw-hist-drawer [data-testid="stVerticalBlock"]{gap:.42rem!important}
+.gw-hist-drawer [data-testid="stHorizontalBlock"]{gap:.36rem!important;align-items:center!important}
+.gw-hist-drawer .stElementContainer{margin-bottom:0!important}
+.gw-hist-head-title{
+  font-size:.98rem;font-weight:700;color:#1F262E;line-height:1.25;
+  display:flex;align-items:center;gap:.38rem;margin:0;padding:0;
+}
+.gw-hist-sub{
+  font-size:.76rem;color:#5A646E;line-height:1.4;
+  padding-bottom:.52rem;margin-bottom:.18rem;
+  border-bottom:1px solid rgba(42,49,56,.10);
+}
+.gw-hist-drawer [data-testid="stBaseButton-secondary"],
+.gw-hist-drawer .stButton button[kind="secondary"]{
+  border-radius:12px!important;
+  padding:.48rem .66rem!important;
+  min-height:2.3rem!important;height:auto!important;
+  justify-content:flex-start!important;text-align:left!important;
+  background:rgba(255,253,249,.62)!important;
+  border:1px solid rgba(42,49,56,.10)!important;
+  box-shadow:0 1px 4px rgba(34,40,48,.04)!important;
+  transition:background .16s ease,border-color .16s ease,transform .16s ease!important;
+}
+.gw-hist-drawer [data-testid="stBaseButton-secondary"]:hover,
+.gw-hist-drawer .stButton button[kind="secondary"]:hover{
+  background:rgba(255,253,249,.94)!important;
+  border-color:rgba(74,111,104,.38)!important;
+  transform:translateX(2px);
+}
+.gw-hist-drawer [data-testid="stBaseButton-secondary"] p,
+.gw-hist-drawer .stButton button[kind="secondary"] p{
+  font-size:.80rem!important;line-height:1.38!important;
+  white-space:normal!important;word-break:break-word!important;text-align:left!important;
+}
+.gw-hist-drawer [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:not(:first-child) [data-testid="stBaseButton-secondary"],
+.gw-hist-drawer [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:not(:first-child) .stButton button[kind="secondary"]{
+  justify-content:center!important;text-align:center!important;
+  padding:.35rem .3rem!important;min-height:2.1rem!important;border-radius:10px!important;
+}
+.gw-hist-drawer [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:not(:first-child) [data-testid="stBaseButton-secondary"] p{
+  text-align:center!important;
+}
+.gw-hist-drawer [data-testid="stVerticalBlock"]:has(> .stElementContainer .gw-hist-active-flag) [data-testid="stBaseButton-secondary"]{
+  background:rgba(220,235,229,.84)!important;
+  border-color:rgba(74,111,104,.46)!important;
+  box-shadow:0 3px 10px rgba(45,76,70,.10)!important;
+}
 
 /* 指令列內輸入控件：內嵌區別感霧灰膠囊輸入槽 */
 [data-testid="stTextInput"] div,
@@ -3592,7 +3737,7 @@ body.gw-about-open #gw-about-overlay{
 </style>""",
     unsafe_allow_html=True,
 )
-# --- 頂部懸浮玻璃導覽列（整合知識庫開關、檢驗紀錄、簡易帳號同步與純前端簡介頁） ---
+# --- 頂部懸浮玻璃導覽列（整合知識庫開關、雲端帳號與純前端簡介頁） ---
 auth_user: str | None = st.session_state.get("auth_user")
 cloud_history: list[dict] = st.session_state.get("cloud_history", [])
 active_history = cloud_history if auth_user else scan_history
@@ -3604,7 +3749,7 @@ acc_btn_label = (
     f"👤 {auth_user[:6]}…" if auth_user and len(auth_user) > 7 else (f"👤 {auth_user}" if auth_user else "👤 帳號")
 )
 
-nav_brand, nav_kb, nav_hist, nav_acc, nav_info = st.columns([2.25, 0.80, 0.88, 0.82, 0.65], vertical_alignment="center")
+nav_brand, nav_kb, nav_acc, nav_info = st.columns([2.72, 0.86, 0.94, 0.74], vertical_alignment="center")
 with nav_brand:
     st.markdown(
         f"""
@@ -3637,74 +3782,25 @@ with nav_kb:
         for warn in KB_WARNINGS:
             st.warning(warn)
 
-with nav_hist:
-    with st.popover(f"🕘 紀錄 ({len(active_history)})", use_container_width=True):
-        if auth_user:
-            st.subheader("☁️ 雲端檢驗紀錄")
-            st.caption(f"已連結帳號 **`{auth_user}`**（僅保存文字報告，絕不存照片）")
-        else:
-            st.subheader("🕘 本次檢驗紀錄")
-
-        if active_history:
-            for idx, rec in enumerate(active_history):
-                if auth_user and rec.get("cloud_db_id"):
-                    h_load, h_del = st.columns([4.2, 0.9], vertical_alignment="center")
-                    with h_load:
-                        if st.button(
-                            f"{rec['label']}（{rec['time']}）",
-                            key=f"cloud_hist_{rec['cloud_db_id']}_{idx}",
-                            use_container_width=True,
-                        ):
-                            st.session_state["current_report"] = rec
-                            st.rerun()
-                    with h_del:
-                        if st.button("🗑️", key=f"cloud_del_{rec['cloud_db_id']}_{idx}", help="刪除此筆雲端紀錄"):
-                            del_ok, del_err = delete_cloud_record(
-                                SUPABASE_URL, SUPABASE_KEY, auth_user, int(rec["cloud_db_id"])
-                            )
-                            if del_ok:
-                                st.session_state["cloud_history"] = [
-                                    r for r in cloud_history if r.get("cloud_db_id") != rec.get("cloud_db_id")
-                                ]
-                                st.session_state["auth_feedback"] = "已從雲端刪除該筆紀錄。"
-                                st.rerun()
-                            else:
-                                st.error(del_err)
-                else:
-                    if st.button(
-                        f"{rec['label']}（{rec['time']}）",
-                        key=f"hist_{rec['id']}_{idx}",
-                        use_container_width=True,
-                    ):
-                        st.session_state["current_report"] = rec
-                        st.rerun()
-        else:
-            st.caption(
-                "這個帳號目前還沒有雲端紀錄；送出分析後就會自動永久存檔。"
-                if auth_user
-                else "尚無檢驗紀錄；送出分析後會暫存最近 5 筆結果。"
-            )
-
-        if not auth_user:
-            st.divider()
-            st.caption("💡 訪客模式關閉分頁就會清除紀錄；點右側「👤 帳號」可免費自創代號永久保存。")
-
 with nav_acc:
     with st.popover(acc_btn_label, use_container_width=True):
-        st.subheader("👤 簡易雲端帳號")
+        st.subheader("👤 雲端帳號")
         if not HAS_SUPABASE:
             st.info("目前尚未設定雲端資料庫連線資訊（`SUPABASE_URL` / `SUPABASE_KEY`），僅使用單次分頁暫存模式。")
+            if st.button(f"🕘 紀錄 ({len(active_history)})", key="acc_open_hist_nosb_btn", use_container_width=True):
+                st.session_state["gw_history_drawer_open"] = True
+                st.rerun()
         elif auth_user:
             st.markdown(f"目前登入：**`{auth_user}`**")
             st.caption(f"☁️ 已同步 **{len(cloud_history)}** 筆紀錄（最多顯示最新 {MAX_CLOUD_HISTORY_ITEMS} 筆），關掉網頁或在手機／電腦登入同一組代號皆可讀取。")
-            if st.button("🔄 重新整理雲端紀錄", key="acc_refresh_btn", use_container_width=True):
+            if st.button(f"🕘 紀錄 ({len(cloud_history)})", key="acc_open_hist_btn", use_container_width=True):
                 ok_ref, fresh_rows, err_ref = fetch_cloud_records(SUPABASE_URL, SUPABASE_KEY, auth_user)
                 if ok_ref:
                     st.session_state["cloud_history"] = fresh_rows
-                    st.session_state["auth_feedback"] = f"已重新同步 {len(fresh_rows)} 筆雲端紀錄。"
-                    st.rerun()
-                else:
-                    st.error(err_ref)
+                elif err_ref:
+                    st.session_state["auth_feedback"] = err_ref
+                st.session_state["gw_history_drawer_open"] = True
+                st.rerun()
             if st.button("🚪 登出帳號", key="acc_logout_btn", use_container_width=True):
                 cur_rep = st.session_state.get("current_report")
                 if isinstance(cur_rep, dict) and cur_rep.get("cloud_db_id"):
@@ -3754,12 +3850,105 @@ with nav_acc:
                     st.rerun()
                 else:
                     st.error(msg_auth)
+            st.divider()
+            if st.button(f"🕘 紀錄 ({len(active_history)})", key="acc_open_hist_guest_btn", use_container_width=True):
+                st.session_state["gw_history_drawer_open"] = True
+                st.rerun()
 
 with nav_info:
     st.markdown(
         '<div class="gw-nav-btn-wrap"><button type="button" class="gw-nav-about-btn" data-gw-open-about="1">ℹ️ 簡介</button></div>',
         unsafe_allow_html=True,
     )
+
+# --- 左側懸浮紀錄欄（窄長直向浮起面板，開啟時同步將底部浮島與主內容右推避讓） ---
+if st.session_state.get("gw_history_drawer_open"):
+    with st.container(border=True):
+        st.markdown('<span class="gw-hist-drawer-anchor"></span>', unsafe_allow_html=True)
+        if auth_user and HAS_SUPABASE:
+            hd_title, hd_ref, hd_close = st.columns([3.0, 0.95, 0.95], vertical_alignment="center")
+        else:
+            hd_title, hd_close = st.columns([3.9, 0.95], vertical_alignment="center")
+            hd_ref = None
+
+        with hd_title:
+            drawer_title = "☁️ 雲端紀錄" if auth_user else "🕘 檢驗紀錄"
+            st.markdown(f'<div class="gw-hist-head-title">{drawer_title}</div>', unsafe_allow_html=True)
+
+        if hd_ref is not None:
+            with hd_ref:
+                if st.button("🔄", key="drawer_refresh_btn", help="重新同步雲端紀錄", use_container_width=True):
+                    ok_ref, fresh_rows, err_ref = fetch_cloud_records(SUPABASE_URL, SUPABASE_KEY, auth_user)
+                    if ok_ref:
+                        st.session_state["cloud_history"] = fresh_rows
+                        st.session_state["auth_feedback"] = f"已重新同步 {len(fresh_rows)} 筆雲端紀錄。"
+                        st.rerun()
+                    else:
+                        st.error(err_ref)
+
+        with hd_close:
+            if st.button("✕", key="drawer_close_btn", help="收合左側紀錄欄", use_container_width=True):
+                st.session_state["gw_history_drawer_open"] = False
+                st.rerun()
+
+        sub_html = (
+            f"帳號 <strong>{html.escape(auth_user)}</strong> · 已同步 {len(active_history)} 筆（絕不存照片）"
+            if auth_user
+            else f"訪客暫存 · 最多 {MAX_HISTORY_ITEMS} 筆（登入可永久同步）"
+        )
+        st.markdown(f'<div class="gw-hist-sub">{sub_html}</div>', unsafe_allow_html=True)
+
+        cur_rep = st.session_state.get("current_report") or {}
+        if active_history:
+            for idx, rec in enumerate(active_history):
+                is_active_rec = bool(
+                    cur_rep
+                    and (
+                        (rec.get("cloud_db_id") and rec.get("cloud_db_id") == cur_rep.get("cloud_db_id"))
+                        or (rec.get("id") and rec.get("id") == cur_rep.get("id"))
+                    )
+                )
+                row_label = f"{'▸ ' if is_active_rec else ''}{rec['label']}  \n{rec['time']}"
+                with st.container():
+                    if is_active_rec:
+                        st.markdown('<span class="gw-hist-active-flag"></span>', unsafe_allow_html=True)
+                    if auth_user and rec.get("cloud_db_id"):
+                        h_load, h_del = st.columns([4.1, 1.0], vertical_alignment="center")
+                        with h_load:
+                            if st.button(
+                                row_label,
+                                key=f"cloud_hist_{rec['cloud_db_id']}_{idx}",
+                                use_container_width=True,
+                            ):
+                                st.session_state["current_report"] = rec
+                                st.rerun()
+                        with h_del:
+                            if st.button("🗑️", key=f"cloud_del_{rec['cloud_db_id']}_{idx}", help="刪除此筆雲端紀錄", use_container_width=True):
+                                del_ok, del_err = delete_cloud_record(
+                                    SUPABASE_URL, SUPABASE_KEY, auth_user, int(rec["cloud_db_id"])
+                                )
+                                if del_ok:
+                                    st.session_state["cloud_history"] = [
+                                        r for r in cloud_history if r.get("cloud_db_id") != rec.get("cloud_db_id")
+                                    ]
+                                    st.session_state["auth_feedback"] = "已從雲端刪除該筆紀錄。"
+                                    st.rerun()
+                                else:
+                                    st.error(del_err)
+                    else:
+                        if st.button(
+                            row_label,
+                            key=f"hist_{rec['id']}_{idx}",
+                            use_container_width=True,
+                        ):
+                            st.session_state["current_report"] = rec
+                            st.rerun()
+        else:
+            st.caption(
+                "這個帳號目前還沒有雲端紀錄；送出分析後就會自動永久存檔。"
+                if auth_user
+                else "尚無檢驗紀錄；送出分析後會暫存最近 5 筆結果。"
+            )
 
 # --- 上方主舞台佔位區（報告結果／雙核心評分說明置於視覺主角位置） ---
 stage_container = st.container()
