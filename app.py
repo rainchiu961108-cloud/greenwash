@@ -1,3 +1,4 @@
+import base64
 import html
 import io
 import os
@@ -40,6 +41,35 @@ _BR_TAG_RE = re.compile(r"<br\s*/?>", re.IGNORECASE)
 _EN_TERM_RE = re.compile(r"[A-Za-z0-9\-]{2,}")
 _ZH_TERM_RE = re.compile(r"[\u4e00-\u9fff]{2,4}")
 _SEC_HEADER_RE = re.compile(r"(?m)^###\s*([1-5])[\.、\s]")
+_PLANT_A_RE = re.compile(r"\U0001f33f(?=\s*A)")
+_PLANT_ANY_RE = re.compile(r"\U0001f33f")
+_SPROUT_B_RE = re.compile(r"\U0001f331(?=\s*B)")
+_SPROUT_ANY_RE = re.compile(r"\U0001f331")
+
+
+def _make_brand_emblem_uri(garment_color: str, loop_color: str) -> str:
+    """建立原創「永續循環織衣」SVG 向量徽章 Data URI（衣物輪廓 × 雙向循環弧線）。"""
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">'
+        f'<path d="M7.3 9.6A10.8 10.8 0 0 1 24.4 9.2" stroke="{loop_color}" stroke-width="1.9" stroke-linecap="round"/>'
+        f'<path d="M22.3 6.2L25.1 9.3L21.5 10.2" stroke="{loop_color}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>'
+        f'<path d="M24.7 22.4A10.8 10.8 0 0 1 7.6 22.8" stroke="{loop_color}" stroke-width="1.9" stroke-linecap="round"/>'
+        f'<path d="M9.7 25.8L6.9 22.7L10.5 21.8" stroke="{loop_color}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>'
+        f'<path d="M12.7 10.4L10.2 11.7L8.8 14.9L11.2 16.0L12.0 14.3V21.8H20.0V14.3L20.8 16.0L23.2 14.9L21.8 11.7L19.3 10.4C18.5 11.8 17.3 12.4 16.0 12.4C14.7 12.4 13.5 11.8 12.7 10.4Z" stroke="{garment_color}" stroke-width="1.75" stroke-linejoin="round" fill="{garment_color}" fill-opacity="0.14"/>'
+        "</svg>"
+    )
+    b64 = base64.b64encode(svg.encode("utf-8")).decode("ascii")
+    return f"data:image/svg+xml;base64,{b64}"
+
+
+BRAND_EMBLEM_NAV_HTML = (
+    f'<img class="brand-logo-img" src="{_make_brand_emblem_uri("#FFFFFF", "#F2D28B")}" '
+    'alt="永續循環織衣標誌" />'
+)
+BRAND_EMBLEM_TIMER_HTML = (
+    f'<img src="{_make_brand_emblem_uri("#2D4C46", "#B8822E")}" '
+    'width="20" height="20" style="display:block;object-fit:contain;" alt="" />'
+)
 _TIER_EXPLICIT_RE = re.compile(r"(?:屬於|判定為?|列為|歸類為?|屬)[^。\n]{0,14}(第[一二三]級)")
 _TIER_ANY_RE = re.compile(r"(第[一二三]級)")
 _SUSTAIN_META_SPLIT_RE = re.compile(r"\n?===+\s*SUSTAIN_DATA[\s\S]*$", re.IGNORECASE)
@@ -97,7 +127,7 @@ BASE_SYSTEM_PROMPT = """你是專業的「服飾消費品漂綠審查員」。�
 8. **雙核心獨立評分與防誤判鐵則（極重要）**：
    - **雙軸各自獨立，不互相混淆**：
      - **軸線 ① 漂綠風險評級（🔴／🟡／🟢）**：純看「商家有沒有說謊、誇大環保、假標籤或名實不符」。凡**未拿環保永續當賣點且揭露誠實者**，漂綠風險必為 **`🟢 低風險（無漂綠疑慮或宣稱相符）`**。
-     - **軸線 ② 永續表現分級（🌿 A／🌱 B／🍂 C／🪨 D）**：純看「衣服本身對地球的實際友善度」，嚴格依知識庫 `05_sustainability_grading_zh.docx` 之認證分層、六大高環境負擔紅旗與四級硬條件判定——**絕不因沒漂綠就自動給 A 級**，一般無認證純棉判為 **B 級**，再生聚酯／混紡／高負擔材質則依規判為 **C 級或 D 級**。
+     - **軸線 ② 永續表現分級（🏅 A／👕 B／🍂 C／🪨 D）**：純看「衣服本身對地球的實際友善度」，嚴格依知識庫 `05_sustainability_grading_zh.docx` 之認證分層、六大高環境負擔紅旗與四級硬條件判定——**絕不因沒漂綠就自動給 A 級**，一般無認證純棉判為 **B 級**，再生聚酯／混紡／高負擔材質則依規判為 **C 級或 D 級**。
    - **🔴 高風險 vs 🟡 中風險紅線校準**：
      - 若商品**確實採用具公信力大廠之再生或有機原料**（例如台灣或國際大廠經 GRS 認證之再生紗線），僅因「將上游紗線認證寫成成品認證、未標示成衣許可字號、行銷用詞偏誇大（如『市售最環保』）或附自繪綠葉標示」等合規與包裝瑕疵，應判定為 **`🟡 中風險（資訊模糊或行銷偏誇大）`**，並正面肯定其原料永續投入、同時誠實指出合規落差與誇大處。
      - **`🔴 高風險` 僅保留給**：① 毫無實質環保投入或材質屬第三級不可回收混紡，卻大肆宣稱環保永續；或 ② 宣稱與實物存在明確造假矛盾。
@@ -111,7 +141,7 @@ BASE_SYSTEM_PROMPT = """你是專業的「服飾消費品漂綠審查員」。�
 ### 1. 【風險評級】
 第一行僅輸出標準漂綠風險標籤（`🔴 高風險（高度漂綠疑慮）`、`🟡 中風險（資訊模糊或行銷偏誇大）` 或 `🟢 低風險（無漂綠疑慮或宣稱相符）`）。
 空一行後依序詳細說明雙核心總評（遇任何英文等級、驗證機構或專業縮寫皆須用白話解釋意思）：
-- **永續表現分級（A～D 級）**：明確寫出本件衣服依據知識庫四級標準屬於 **🌿 A 級（標竿永續）**、**🌱 B 級（日常友善）**、**🍂 C 級（權衡待改善）** 或 **🪨 D 級（高環境負擔）**，並用一句白話說明觸發該級別之具體材質／認證／紅旗依據。
+- **永續表現分級（A～D 級）**：明確寫出本件衣服依據知識庫四級標準屬於 **🏅 A 級（標竿永續）**、**👕 B 級（日常友善）**、**🍂 C 級（權衡待改善）** 或 **🪨 D 級（高環境負擔）**，並用一句白話說明觸發該級別之具體材質／認證／紅旗依據（嚴禁於報告任何位置輸出草葉或幼苗圖示，A 級統一使用 `🏅`、B 級統一使用 `👕`）。
 - **本次實物與認證辨識**：用白話清楚列出辨識到的纖維成分與比例、產地標示（若賣場或圖片未標示請明確寫出「未揭露」），以及實際檢出的第三方認證標章（若有出現等級名稱、驗證機構代碼或許可字號，請一併翻譯成白話意義；若無則標示「未見第三方國際認證（日常服飾常見，屬信任加分項）」）。
 - **三大依據判定理由**：分別針對「① 宣傳與材質一致性（含資訊透明度，無環保宣稱時切勿指控漂綠）」、「② 國際認證加分門檻」、「③ 混紡回收分級」逐一說明本件衣服觸發漂綠風險與永續分級的具體原因。
 
@@ -155,7 +185,7 @@ BASE_SYSTEM_PROMPT = """你是專業的「服飾消費品漂綠審查員」。�
 
 st.set_page_config(
     page_title="服飾永續與漂綠檢驗助手",
-    page_icon="🌿",
+    page_icon="👕",
     layout="wide",
     initial_sidebar_state="collapsed",
 )
@@ -409,7 +439,7 @@ def retrieve_relevant_kb_context(
         picked.sort(key=lambda x: x[0])
         sections.append(f"【知識庫精選規則：{fname}】\n" + "\n---\n".join(t for _, t in picked))
 
-    return "\n\n".join(sections)
+    return sanitize_no_plant_icons("\n\n".join(sections))
 
 
 # --- 報告清洗、解析與視覺元件 ---
@@ -488,11 +518,19 @@ def strip_sustain_meta(text: str, strip_partial: bool = False) -> str:
     return cleaned.rstrip()
 
 
+def sanitize_no_plant_icons(text: str) -> str:
+    """將草葉或幼苗圖示全面過濾為服飾與永續勳章符號，確保串流與報告絕不殘留。"""
+    s = _PLANT_A_RE.sub("🏅", text)
+    s = _PLANT_ANY_RE.sub("♻️", s)
+    s = _SPROUT_B_RE.sub("👕", s)
+    return _SPROUT_ANY_RE.sub("♻️", s)
+
+
 def clean_report_text(text: str, strip_partial: bool = False) -> str:
-    """移除系統摘要區塊、清除 HTML 換行標籤、修復中文標點旁的粗體星號，並順編連貫章節序號"""
+    """移除系統摘要區塊、清除 HTML 換行標籤、修復中文標點旁的粗體星號，並順編連貫章節序號與符號淨化"""
     body = strip_sustain_meta(text, strip_partial=strip_partial)
     cleaned = fix_markdown_bold_delimiters(_BR_TAG_RE.sub("；", body))
-    return normalize_section_numbers(cleaned)
+    return sanitize_no_plant_icons(normalize_section_numbers(cleaned))
 
 
 def _match_section_num(header_line: str, fallback_num: int) -> int:
@@ -777,12 +815,12 @@ def render_kpi_cards(kpi: dict[str, tuple[str, str, str]], sdata: dict | None = 
     """渲染報告頂部的 4 張視覺化體檢總覽卡（漂綠風險 × 永續表現 A～D × 混紡回收 × 國際認證）"""
     eco = (sdata or {}).get("eco_grade", {"level": "B", "desc": "依材質與認證綜合評估"})
     eco_map = {
-        "A": ("🌿 A 級｜標竿永續", eco["desc"], "risk-low"),
-        "B": ("🌱 B 級｜日常友善", eco["desc"], "risk-b"),
+        "A": ("🏅 A 級｜標竿永續", eco["desc"], "risk-low"),
+        "B": ("👕 B 級｜日常友善", eco["desc"], "risk-b"),
         "C": ("🍂 C 級｜權衡待改善", eco["desc"], "risk-mid"),
         "D": ("🪨 D 級｜高環境負擔", eco["desc"], "risk-high"),
     }
-    eco_card = eco_map.get(eco.get("level", "B"), ("🌱 B 級｜日常友善", eco["desc"], "risk-b"))
+    eco_card = eco_map.get(eco.get("level", "B"), ("👕 B 級｜日常友善", eco["desc"], "risk-b"))
     cards = [
         ("漂綠風險評級", *kpi["risk"]),
         ("永續表現分級", *eco_card),
@@ -815,7 +853,7 @@ def render_sustain_dimensions(sdata: dict) -> None:
             "lvl-good" if dims["cert_bonus"]["level"] == "有" else "lvl-neutral",
         ),
     ]
-    st.markdown("<div class='section-mini-title'>🌱 4 大永續體檢維度</div>", unsafe_allow_html=True)
+    st.markdown("<div class='section-mini-title'>♻️ 4 大永續體檢維度</div>", unsafe_allow_html=True)
     dims_html = "".join(
         f'<div class="dim-card gw-spotlight">'
         f'<div class="dim-head">'
@@ -909,7 +947,7 @@ def render_wear_longevity_calculator(record_id: int) -> None:
             tier_msg = "🟢 已達成「#30Wears」永續門檻！每多穿一次都在攤薄這件衣服的環境足跡。"
             tier_cls = "risk-low"
         else:
-            tier_msg = "🌿 超高實穿率！把衣服穿到淋漓盡致，就是對地球最實際、最省錢的減碳行動。"
+            tier_msg = "👕 超高實穿率！把衣服穿到淋漓盡致，就是對地球最實際、最省錢的減碳行動。"
             tier_cls = "risk-low"
 
         st.markdown(
@@ -975,7 +1013,7 @@ def render_scoring_guide(compact: bool = False) -> None:
                     <div>
                         <div class="guide-kicker">01 / DUAL-CORE FRAMEWORK</div>
                         <h3 class="h-panel-title">🎯 我們如何判定漂綠風險與永續表現？</h3>
-                        <p class="h-panel-lead">本系統採<strong>「雙核心獨立評分」</strong>：<strong>漂綠風險（🔴／🟡／🟢）</strong>純看商家有沒有誇大環保或名實不符；<strong>永續表現分級（🌿 A～🪨 D 級）</strong>則純看衣服本身對地球的友善度，讓「沒漂綠但為一般傳統或混紡衣」也能獲得客觀評估。</p>
+                        <p class="h-panel-lead">本系統採<strong>「雙核心獨立評分」</strong>：<strong>漂綠風險（🔴／🟡／🟢）</strong>純看商家有沒有誇大環保或名實不符；<strong>永續表現分級（🏅 A～🪨 D 級）</strong>則純看衣服本身對地球的友善度，讓「沒漂綠但為一般傳統或混紡衣」也能獲得客觀評估。</p>
                     </div>
                     <div class="h-panel-foot">📚 永續表現四級係參考歐盟 PEFCR v3.1、法國 Ecobalyse 核心指標、Textile Exchange PFMM 與 Made-By 纖維基準轉化，僅供消費端快速體檢參考。</div>
                 </div>
@@ -1003,11 +1041,11 @@ def render_scoring_guide(compact: bool = False) -> None:
                         <h3 class="h-panel-title">② 永續表現分級（純評衣物本身對地球之友善度）</h3>
                         <div class="h-eco-2x2">
                             <div class="h-item risk-low">
-                                <div class="h-item-title">🌿 A 級｜標竿永續</div>
+                                <div class="h-item-title">🏅 A 級｜標竿永續</div>
                                 <div class="h-item-body">具 <strong>GOTS、IVN BEST、MADE IN GREEN、bluesign PRODUCT、C2C、EU Ecolabel 或成衣級 GRS 4.0</strong> 等全面性認證，且屬第一級單一純質，無高負擔紅旗。</div>
                             </div>
                             <div class="h-item risk-b">
-                                <div class="h-item-title">🌱 B 級｜日常友善</div>
+                                <div class="h-item-title">👕 B 級｜日常友善</div>
                                 <div class="h-item-body">屬<strong>第一級 100% 單一純質天然纖維</strong>（純棉、亞麻、授權萊賽爾等，零微塑膠、好回收、資訊透明；台灣在地製造更佳），未具全面性認證。</div>
                             </div>
                             <div class="h-item risk-mid">
@@ -1082,11 +1120,11 @@ def render_scoring_guide(compact: bool = False) -> None:
         """
         <div class="eco-grid">
             <div class="rubric-card gw-spotlight risk-low">
-                <div class="rubric-title">🌿 A 級｜標竿永續</div>
+                <div class="rubric-title">🏅 A 級｜標竿永續</div>
                 <div class="rubric-body">具 <strong>GOTS、IVN BEST、MADE IN GREEN、bluesign PRODUCT、C2C、EU Ecolabel 或成衣級 GRS 4.0</strong> 等全面性認證，且屬第一級單一純質，無高負擔紅旗。</div>
             </div>
             <div class="rubric-card gw-spotlight risk-b">
-                <div class="rubric-title">🌱 B 級｜日常友善</div>
+                <div class="rubric-title">👕 B 級｜日常友善</div>
                 <div class="rubric-body">屬<strong>第一級 100% 單一純質天然纖維</strong>（純棉、亞麻、授權萊賽爾等，零微塑膠、好回收、資訊透明；台灣在地製造更佳），未具全面性認證。</div>
             </div>
             <div class="rubric-card gw-spotlight risk-mid">
@@ -1264,7 +1302,7 @@ def render_live_timer(
         components.html(
             f"""
             <div id="tb" translate="no" style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;padding:14px 16px;background:rgba(242,239,234,0.96);color:#222830;border-radius:12px;border:1px solid rgba(42,49,56,0.14);font-size:14.5px;display:flex;align-items:center;box-sizing:border-box;">
-                <span id="ti" style="margin-right:10px;font-size:17px;">🌿</span>
+                <span id="ti" style="margin-right:10px;display:inline-flex;align-items:center;">{BRAND_EMBLEM_TIMER_HTML}</span>
                 <span id="tm">{safe_label}（已累計 <strong id="ts" style="color:#3D635D;">{elapsed_offset:.1f}</strong> 秒）</span>
             </div>
             <script>
@@ -2157,6 +2195,7 @@ section[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!i
   display:inline-flex;align-items:center;justify-content:center;
   background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.24);font-size:1.1rem;flex-shrink:0
 }
+.brand-logo-img{width:22px;height:22px;display:block;object-fit:contain}
 .brand-title{margin:0;font-size:1.22rem;font-weight:700;letter-spacing:.2px;color:#FFFFFF;line-height:1.25}
 .brand-sub{font-size:.82rem;color:#E2E8F0;margin-left:.2rem;line-height:1.25}
 
@@ -2736,11 +2775,11 @@ def render_about_page() -> None:
     with nav_title:
         st.markdown(
             _flat_html(
-                """
+                f"""
                 <span class="top-nav-anchor"></span>
                 <span class="about-page-anchor"></span>
                 <div class="top-brand">
-                    <span class="brand-badge">🌿</span>
+                    <span class="brand-badge">{BRAND_EMBLEM_NAV_HTML}</span>
                     <span class="brand-title">服飾永續與漂綠檢驗助手</span>
                     <span class="brand-sub">永續專題 ｜ 為何檢驗服飾與防範漂綠</span>
                 </div>
@@ -3027,7 +3066,7 @@ def render_about_page() -> None:
                                 </div>
                                 <div class="ab-score-grid">
                                     <div class="ab-score-cell"><strong>軸一｜漂綠風險</strong><br>🔴 高（矛盾／假標）／🟡 模糊局部／🟢 誠實</div>
-                                    <div class="ab-score-cell"><strong>軸二｜永續表現</strong><br>🌿 A 標竿 → 🌱 B 純質 → 🍂 C 權衡 → 🪨 D 紅旗</div>
+                                    <div class="ab-score-cell"><strong>軸二｜永續表現</strong><br>🏅 A 標竿 → 👕 B 純質 → 🍂 C 權衡 → 🪨 D 紅旗</div>
                                     <div class="ab-score-cell"><strong>雙場景覆蓋</strong><br>🏷️ 現場拍水洗標 ＋ 🛒 網購免水洗標盤點</div>
                                     <div class="ab-score-cell"><strong>隱私零落地</strong><br>所有圖片僅於記憶體即時判讀，絕不儲存硬碟</div>
                                 </div>
@@ -3103,10 +3142,10 @@ else:
     nav_brand, nav_kb, nav_hist, nav_info = st.columns([2.5, 0.85, 0.9, 0.65], vertical_alignment="center")
     with nav_brand:
         st.markdown(
-            """
+            f"""
             <span class="top-nav-anchor"></span>
             <div class="top-brand">
-                <span class="brand-badge">🌿</span>
+                <span class="brand-badge">{BRAND_EMBLEM_NAV_HTML}</span>
                 <span class="brand-title">服飾永續與漂綠檢驗助手</span>
                 <span class="brand-sub">核對成分認證 · 解析混紡回收 · 漂綠七宗罪查核</span>
             </div>
