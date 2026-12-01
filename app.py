@@ -153,7 +153,12 @@ BASE_SYSTEM_PROMPT = """你是專業的「服飾消費品漂綠審查員」。�
 ===END_SUSTAIN_DATA===
 """
 
-st.set_page_config(page_title="服飾永續與漂綠檢驗助手", page_icon="🌿", layout="wide")
+st.set_page_config(
+    page_title="服飾永續與漂綠檢驗助手",
+    page_icon="🌿",
+    layout="wide",
+    initial_sidebar_state="collapsed",
+)
 
 
 # --- 設定、連線與影像快取工具 ---
@@ -788,7 +793,7 @@ def render_kpi_cards(kpi: dict[str, tuple[str, str, str]], sdata: dict | None = 
     for col, (label, value, desc, style_cls) in zip(cols, cards):
         col.markdown(
             f"""
-            <div class="kpi-card {style_cls}">
+            <div class="kpi-card gw-spotlight {style_cls}">
                 <div class="kpi-label">{html.escape(label)}</div>
                 <div class="kpi-value">{html.escape(value)}</div>
                 <div class="kpi-desc">{html.escape(desc)}</div>
@@ -818,7 +823,7 @@ def render_sustain_dimensions(sdata: dict) -> None:
     for col, (title, badge, desc, cls) in zip(cols, items):
         col.markdown(
             f"""
-            <div class="dim-card">
+            <div class="dim-card gw-spotlight">
                 <div class="dim-head">
                     <span class="dim-title">{html.escape(title)}</span>
                     <span class="dim-badge {cls}">{html.escape(badge)}</span>
@@ -836,7 +841,7 @@ def render_seller_question_box(sdata: dict, is_online_mode: bool) -> None:
     if q_text:
         st.markdown(
             """
-            <div class="seller-box">
+            <div class="seller-box gw-spotlight">
                 <div class="seller-box-title">💬 商家標示不夠清楚？一鍵複製私訊賣家提問範本</div>
                 <div class="seller-box-sub">點選下方區塊右上角的複製圖示，貼到賣場聊聊或客服詢問，用消費提問促進資訊透明：</div>
             </div>
@@ -865,7 +870,7 @@ def render_env_impact_bars(sdata: dict) -> None:
         cls, pct = style_map.get(lvl, ("lvl-mid", 60))
         col.markdown(
             f"""
-            <div class="env-card">
+            <div class="env-card gw-spotlight">
                 <div class="dim-head">
                     <span class="env-title">{html.escape(title)}</span>
                     <span class="dim-badge {cls}">{html.escape(lvl)}</span>
@@ -915,7 +920,7 @@ def render_wear_longevity_calculator(record_id: int) -> None:
 
         st.markdown(
             f"""
-            <div class="cpw-result {tier_cls}">
+            <div class="cpw-result gw-spotlight {tier_cls}">
                 <div class="cpw-main">單次穿著成本：<strong>NT$ {cpw:,.1f} / 次</strong>（共穿 {wears} 次）</div>
                 <div class="cpw-sub">{html.escape(tier_msg)}</div>
                 <div class="cpw-tip">💡 英國永續服飾研究（WRAP）指出，將衣物穿著壽命延長約 9 個月，即可減少約 20%～30% 的碳、水與廢棄物足跡；冷水洗與自然陰乾是最有效的延壽習慣。</div>
@@ -935,14 +940,14 @@ def render_taiwan_disposal_guide(kpi: dict[str, tuple[str, str, str]]) -> None:
         c1, c2, c3 = st.columns(3)
         c1.markdown(
             """
-            <div class="disposal-card">
+            <div class="disposal-card gw-spotlight">
                 <div class="disposal-title">👕 八成新・品相良好</div>
                 <div class="disposal-text">優先<strong>二手轉賣</strong>（旋轉拍賣、蝦皮二手）、參與換衣市集、親友轉贈，或捐贈給實際有需求之社福單位，讓衣物繼續被穿最環保。</div>
             </div>
             """,
             unsafe_allow_html=True,
         )
-        t1_cls = "disposal-card disposal-highlight" if is_tier1 else "disposal-card"
+        t1_cls = "disposal-card gw-spotlight disposal-highlight" if is_tier1 else "disposal-card gw-spotlight"
         t1_tag = " <span class='tag-best'>⭐ 本件破損適用</span>" if is_tier1 else ""
         c2.markdown(
             f"""
@@ -953,7 +958,7 @@ def render_taiwan_disposal_guide(kpi: dict[str, tuple[str, str, str]]) -> None:
             """,
             unsafe_allow_html=True,
         )
-        t23_cls = "disposal-card disposal-highlight" if is_tier23 else "disposal-card"
+        t23_cls = "disposal-card gw-spotlight disposal-highlight" if is_tier23 else "disposal-card gw-spotlight"
         t23_tag = " <span class='tag-best'>⭐ 本件破損適用</span>" if is_tier23 else ""
         c3.markdown(
             f"""
@@ -971,7 +976,7 @@ def render_scoring_guide(compact: bool = False) -> None:
     if not compact:
         st.markdown(
             """
-            <div class="guide-hero">
+            <div class="guide-hero gw-spotlight">
                 <div class="guide-kicker">DUAL-CORE FRAMEWORK</div>
                 <h3>🎯 我們如何判定漂綠風險與永續表現？</h3>
                 <p>本系統採<strong>「雙核心獨立評分」</strong>：<strong>漂綠風險（🔴／🟡／🟢）</strong>純看商家有沒有誇大環保或名實不符；<strong>永續表現分級（🌿 A～🪨 D 級）</strong>則純看衣服本身對地球的友善度，讓「沒漂綠但為一般傳統或混紡衣」也能獲得客觀評估。</p>
@@ -984,19 +989,19 @@ def render_scoring_guide(compact: bool = False) -> None:
     st.markdown(
         """
         <div class="rubric-grid">
-            <div class="rubric-card risk-high">
+            <div class="rubric-card gw-spotlight risk-high">
                 <div class="rubric-title">🔴 高風險｜高度漂綠疑慮</div>
                 <div class="rubric-body">
                     <strong>觸發條件：</strong>無實質環保投入或材質屬第三級不可回收混紡，卻大打環保、永續牌，或宣稱與實物存在明確造假矛盾。
                 </div>
             </div>
-            <div class="rubric-card risk-mid">
+            <div class="rubric-card gw-spotlight risk-mid">
                 <div class="rubric-title">🟡 中風險｜資訊模糊或行銷偏誇大</div>
                 <div class="rubric-body">
                     <strong>觸發條件：</strong>雖採用大廠再生／有機原料，但將上游紗線認證寫成成衣認證、缺字號、使用自繪綠標／最高級用語，或網購隱藏關鍵比例與產地。
                 </div>
             </div>
-            <div class="rubric-card risk-low">
+            <div class="rubric-card gw-spotlight risk-low">
                 <div class="rubric-title">🟢 低風險｜無漂綠疑慮或宣稱相符</div>
                 <div class="rubric-body">
                     <strong>觸發條件：</strong>商家未拿環保當賣點且揭露誠實，或宣稱與實物及第三方認證完全相符（沒吹牛＝低漂綠風險）。
@@ -1011,19 +1016,19 @@ def render_scoring_guide(compact: bool = False) -> None:
     st.markdown(
         """
         <div class="eco-grid">
-            <div class="rubric-card risk-low">
+            <div class="rubric-card gw-spotlight risk-low">
                 <div class="rubric-title">🌿 A 級｜標竿永續</div>
                 <div class="rubric-body">具 <strong>GOTS、IVN BEST、MADE IN GREEN、bluesign PRODUCT、C2C、EU Ecolabel 或成衣級 GRS 4.0</strong> 等全面性認證，且屬第一級單一純質，無高負擔紅旗。</div>
             </div>
-            <div class="rubric-card risk-b">
+            <div class="rubric-card gw-spotlight risk-b">
                 <div class="rubric-title">🌱 B 級｜日常友善</div>
                 <div class="rubric-body">屬<strong>第一級 100% 單一純質天然纖維</strong>（純棉、亞麻、授權萊賽爾等，零微塑膠、好回收、資訊透明；台灣在地製造更佳），未具全面性認證。</div>
             </div>
-            <div class="rubric-card risk-mid">
+            <div class="rubric-card gw-spotlight risk-mid">
                 <div class="rubric-title">🍂 C 級｜權衡待改善</div>
                 <div class="rubric-body">無毒害紅旗之<strong>第二級同屬性混紡</strong>；或 <strong>100% 純聚酯／尼龍</strong>（含大廠再生聚酯，具微塑膠與難分解權衡）；或網購部分資訊未寫清。</div>
             </div>
-            <div class="rubric-card risk-high">
+            <div class="rubric-card gw-spotlight risk-high">
                 <div class="rubric-title">🪨 D 級｜高環境負擔</div>
                 <div class="rubric-body">觸發任一紅旗：無全面認證之<strong>第三級異質混紡或含彈性纖維</strong>、<strong>PVC、壓克力纖維、無來源一般嫘縈、PFAS 含氟塗層、僅限乾洗</strong>或賣場完全黑箱。</div>
             </div>
@@ -1038,7 +1043,7 @@ def render_scoring_guide(compact: bool = False) -> None:
         c1, c2, c3 = st.columns(3)
         c1.markdown(
             """
-            <div class="pillar-card">
+            <div class="pillar-card gw-spotlight">
                 <div class="pillar-title">1. 認證分層與透明揭露</div>
                 <div class="pillar-text">區分「全面性成衣認證」與「單一屬性認證（如 OEKO-TEX 100、BCI）」；網購賣場缺比例或產地時自動產生賣家提問範本。</div>
             </div>
@@ -1047,7 +1052,7 @@ def render_scoring_guide(compact: bool = False) -> None:
         )
         c2.markdown(
             """
-            <div class="pillar-card">
+            <div class="pillar-card gw-spotlight">
                 <div class="pillar-title">2. 混紡回收三級制</div>
                 <div class="pillar-text">依纖維組成劃分：第一級單一純質閉環回收、第二級同屬性降級回收、第三級異質混紡或含 Spandex 彈性纖維回收死角。</div>
             </div>
@@ -1056,7 +1061,7 @@ def render_scoring_guide(compact: bool = False) -> None:
         )
         c3.markdown(
             """
-            <div class="pillar-card">
+            <div class="pillar-card gw-spotlight">
                 <div class="pillar-title">3. 七宗罪與延壽洗護</div>
                 <div class="pillar-text">拆解耗水、微塑膠與高負擔紅旗，並提供單次穿著成本計算、專屬洗護延壽與台灣在地汰換指引。</div>
             </div>
@@ -1070,21 +1075,21 @@ def render_recycling_guide() -> None:
     st.markdown(
         """
         <div class="rubric-grid">
-            <div class="rubric-card risk-low">
+            <div class="rubric-card gw-spotlight risk-low">
                 <div class="rubric-title">♻️ 第一級｜100% 單一純質・可「衣到衣」閉環回收</div>
                 <div class="rubric-body">
                     <strong>定義與條件：</strong>衣服主體只用<strong>一種材質（100%）</strong>做成（例如 100% 純棉、100% 聚酯纖維、100% 羊毛），沒有混其他纖維。<br>
                     <strong>白話意義：</strong>回收廠不需費力挑除雜質，直接切碎重新紡紗或溶解重抽，就能再製成同等級的新布與新衣（衣到衣循環），回收價值最高。
                 </div>
             </div>
-            <div class="rubric-card risk-mid">
+            <div class="rubric-card gw-spotlight risk-mid">
                 <div class="rubric-title">🔄 第二級｜同屬性混紡・多屬降級回收</div>
                 <div class="rubric-body">
                     <strong>定義與條件：</strong>由兩種以上<strong>同為天然材質</strong>（如棉＋亞麻）或<strong>同為人造化纖</strong>（如聚酯＋尼龍）混紡，但沒有含彈性纖維。<br>
                     <strong>白話意義：</strong>雖然同大類，但不同纖維耐溫與縮率不同、很難拆開提純，實務上多只能「降級」打碎做成抹布、填充棉或隔音墊，很難再變回新衣服。
                 </div>
             </div>
-            <div class="rubric-card risk-high">
+            <div class="rubric-card gw-spotlight risk-high">
                 <div class="rubric-title">⛔ 第三級｜異質混紡或含彈性纖維・回收死角</div>
                 <div class="rubric-body">
                     <strong>定義與條件：</strong>把天然纖維與塑膠化纖混在一起（如棉＋聚酯），或混入任何比例的<strong>彈性纖維（英文常見 Spandex / Elastane / Lycra，類似橡皮筋的伸縮材質）</strong>。<br>
@@ -1212,8 +1217,8 @@ def render_live_timer(
         with placeholder.container():
             components.html(
                 f"""
-                <div translate="no" style="font-family:'Source Sans Pro',sans-serif;padding:14px 16px;background:#fdf2f2;color:#991b1b;border-radius:10px;border:1px solid #f5c2c2;font-size:15px;display:flex;align-items:center;box-sizing:border-box;">
-                    <span style="margin-right:10px;font-size:18px;">❌</span>
+                <div translate="no" style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;padding:14px 16px;background:rgba(45,18,22,0.82);color:#fecaca;border-radius:12px;border:1px solid rgba(248,113,113,0.35);font-size:14.5px;display:flex;align-items:center;box-sizing:border-box;">
+                    <span style="margin-right:10px;font-size:17px;">❌</span>
                     <span>{safe_label}（總耗時 <strong>{elapsed_offset:.1f}</strong> 秒）</span>
                 </div>
                 """,
@@ -1224,9 +1229,9 @@ def render_live_timer(
     with placeholder.container():
         components.html(
             f"""
-            <div id="tb" translate="no" style="font-family:'Source Sans Pro',sans-serif;padding:14px 16px;background:#eaf3ee;color:#1b4332;border-radius:10px;border:1px solid #b7d7c5;font-size:15px;display:flex;align-items:center;box-sizing:border-box;">
-                <span id="ti" style="margin-right:10px;font-size:18px;">🌿</span>
-                <span id="tm">{safe_label}（已累計 <strong id="ts">{elapsed_offset:.1f}</strong> 秒）</span>
+            <div id="tb" translate="no" style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;padding:14px 16px;background:rgba(17,22,32,0.86);color:#e6edf3;border-radius:12px;border:1px solid rgba(255,255,255,0.12);font-size:14.5px;display:flex;align-items:center;box-sizing:border-box;">
+                <span id="ti" style="margin-right:10px;font-size:17px;">🌿</span>
+                <span id="tm">{safe_label}（已累計 <strong id="ts" style="color:#6ee7b7;">{elapsed_offset:.1f}</strong> 秒）</span>
             </div>
             <script>
                 const t0 = Date.now() - {offset_ms};
@@ -1240,7 +1245,7 @@ def render_live_timer(
                         else if (seen) {{
                             clearInterval(iv);
                             const b = document.getElementById("tb");
-                            if (b) {{ b.style.background="#f5f5f3"; b.style.color="#495057"; b.style.borderColor="#d9d8d0"; }}
+                            if (b) {{ b.style.background="rgba(24,26,34,0.85)"; b.style.color="#cbd5e1"; b.style.borderColor="rgba(255,255,255,0.14)"; }}
                             document.getElementById("ti").innerText = "⏹️";
                             document.getElementById("tm").innerHTML = "已手動停止分析（停止前耗時 <strong>" + sec + "</strong> 秒）";
                             return;
@@ -1251,7 +1256,7 @@ def render_live_timer(
                             const lbl = document.getElementById("tm");
                             if (lbl && !lbl.dataset.streamMode) {{
                                 lbl.dataset.streamMode = "1";
-                                lbl.innerHTML = "正在即時生成檢驗報告（已累計 <strong id=\\"ts\\">" + sec + "</strong> 秒）";
+                                lbl.innerHTML = "正在即時生成檢驗報告（已累計 <strong id=\\"ts\\" style=\\"color:#6ee7b7;\\">" + sec + "</strong> 秒）";
                             }}
                         }}
                     }} catch (e) {{}}
@@ -1543,13 +1548,14 @@ KB_FILES, KB_CHUNKS_BY_FILE, KB_WARNINGS = load_local_knowledge_bases(
     KB_FOLDER, get_kb_signature(KB_FOLDER)
 )
 
-# --- 自然永續主題樣式（亞麻紙感底色 ＋ 森林深綠主色 ＋ 卡片排版） ---
-# 防止瀏覽器自動翻譯改寫文字節點導致 React removeChild 崩潰
+# --- Linear 暗黑磨砂玻璃 ＋ 游標聚光邊框 ＋ 真實游標追蹤水波紋樣式與互動腳本 ---
+# 防止瀏覽器自動翻譯改寫文字節點導致 React removeChild 崩潰，同時掛載全域游標聚光與按鈕 2D 水波物理引擎
 components.html(
     """
     <script>
     try {
         const doc = window.parent.document;
+        const win = window.parent;
         const root = doc.documentElement;
         root.lang = "zh-TW";
         root.setAttribute("translate", "no");
@@ -1564,6 +1570,162 @@ components.html(
             m.content = "notranslate";
             doc.head.appendChild(m);
         }
+
+        if (!win.__gwUiEffectsBound) {
+            win.__gwUiEffectsBound = true;
+
+            // 1. 游標手電筒聚光邊框：只點亮滑鼠附近玻璃邊緣，無固定頂部打光
+            let spotlightRaf = null;
+            let lastMouseEvt = null;
+            doc.addEventListener("mousemove", (e) => {
+                lastMouseEvt = e;
+                if (spotlightRaf) return;
+                spotlightRaf = win.requestAnimationFrame(() => {
+                    spotlightRaf = null;
+                    if (!lastMouseEvt) return;
+                    const cx = lastMouseEvt.clientX;
+                    const cy = lastMouseEvt.clientY;
+                    const cards = doc.querySelectorAll(".gw-spotlight");
+                    for (let i = 0; i < cards.length; i++) {
+                        const r = cards[i].getBoundingClientRect();
+                        if (cx >= r.left - 240 && cx <= r.right + 240 && cy >= r.top - 240 && cy <= r.bottom + 240) {
+                            cards[i].style.setProperty("--mx", (cx - r.left).toFixed(1) + "px");
+                            cards[i].style.setProperty("--my", (cy - r.top).toFixed(1) + "px");
+                        }
+                    }
+                });
+            }, { passive: true });
+
+            // 2. 真實 2D 物理水波紋（置於 React 樹外的獨立浮層，完全跟隨游標軌跡擴散）
+            let canvas = doc.getElementById("gw-water-ripple-canvas");
+            if (!canvas) {
+                canvas = doc.createElement("canvas");
+                canvas.id = "gw-water-ripple-canvas";
+                canvas.style.cssText = "position:fixed;pointer-events:none;z-index:99999;border-radius:999px;opacity:0;transition:opacity 0.22s ease;mix-blend-mode:screen;";
+                doc.body.appendChild(canvas);
+            }
+            const ctx = canvas.getContext("2d");
+            const W = 110;
+            const H = 38;
+            canvas.width = W;
+            canvas.height = H;
+
+            let prev = new Float32Array(W * H);
+            let curr = new Float32Array(W * H);
+            const damping = 0.942;
+            let activeBtn = null;
+            let hovering = false;
+            let waveRaf = null;
+
+            const syncCanvasRect = () => {
+                if (!activeBtn || !doc.contains(activeBtn)) return false;
+                const r = activeBtn.getBoundingClientRect();
+                if (r.width <= 0 || r.height <= 0) return false;
+                canvas.style.left = r.left + "px";
+                canvas.style.top = r.top + "px";
+                canvas.style.width = r.width + "px";
+                canvas.style.height = r.height + "px";
+                return true;
+            };
+
+            const dropWave = (cx, cy, radius, strength) => {
+                const ix = Math.floor(cx);
+                const iy = Math.floor(cy);
+                for (let y = iy - radius; y <= iy + radius; y++) {
+                    if (y <= 1 || y >= H - 2) continue;
+                    for (let x = ix - radius; x <= ix + radius; x++) {
+                        if (x <= 1 || x >= W - 2) continue;
+                        const d = Math.hypot(x - cx, y - cy);
+                        if (d <= radius) {
+                            curr[y * W + x] += strength * (1 - d / radius);
+                        }
+                    }
+                }
+            };
+
+            const stepWave = () => {
+                if (activeBtn && !syncCanvasRect()) {
+                    hovering = false;
+                    activeBtn = null;
+                }
+                const img = ctx.createImageData(W, H);
+                const data = img.data;
+                let energy = 0;
+
+                for (let y = 1; y < H - 1; y++) {
+                    for (let x = 1; x < W - 1; x++) {
+                        const idx = y * W + x;
+                        const next = ((prev[idx - 1] + prev[idx + 1] + prev[idx - W] + prev[idx + W]) * 0.5 - curr[idx]) * damping;
+                        curr[idx] = next;
+                        energy += Math.abs(next);
+
+                        const dx = curr[idx + 1] - curr[idx - 1];
+                        const dy = curr[idx + W] - curr[idx - W];
+                        const caustic = Math.max(0, (dx * 0.65 + dy * 0.85) * 1.45);
+                        const alpha = Math.min(215, Math.floor(caustic * 225 + Math.abs(next) * 88));
+
+                        const p = idx * 4;
+                        data[p] = 148;
+                        data[p + 1] = 240;
+                        data[p + 2] = 216;
+                        data[p + 3] = alpha;
+                    }
+                }
+
+                const tmp = prev;
+                prev = curr;
+                curr = tmp;
+                ctx.putImageData(img, 0, 0);
+
+                if ((hovering || energy > 0.08) && activeBtn) {
+                    waveRaf = win.requestAnimationFrame(stepWave);
+                } else {
+                    ctx.clearRect(0, 0, W, H);
+                    canvas.style.opacity = "0";
+                    waveRaf = null;
+                }
+            };
+
+            const findPrimaryBtn = (target) => {
+                if (!target || !target.closest) return null;
+                return target.closest('button[kind="primary"], [data-testid="stBaseButton-primary"]');
+            };
+
+            const triggerFromEvent = (btn, e, strength) => {
+                activeBtn = btn;
+                if (!syncCanvasRect()) return;
+                const r = btn.getBoundingClientRect();
+                const cx = ((e.clientX - r.left) / Math.max(1, r.width)) * W;
+                const cy = ((e.clientY - r.top) / Math.max(1, r.height)) * H;
+                dropWave(cx, cy, 4, strength);
+                canvas.style.opacity = "1";
+                if (!waveRaf) waveRaf = win.requestAnimationFrame(stepWave);
+            };
+
+            doc.addEventListener("pointerover", (e) => {
+                const btn = findPrimaryBtn(e.target);
+                if (!btn) return;
+                hovering = true;
+                triggerFromEvent(btn, e, 1.3);
+            }, { passive: true });
+
+            doc.addEventListener("pointermove", (e) => {
+                const btn = findPrimaryBtn(e.target);
+                if (btn) {
+                    hovering = true;
+                    triggerFromEvent(btn, e, 0.72);
+                } else if (hovering) {
+                    hovering = false;
+                }
+            }, { passive: true });
+
+            doc.addEventListener("pointerout", (e) => {
+                const btn = findPrimaryBtn(e.target);
+                if (btn && (!e.relatedTarget || !btn.contains(e.relatedTarget))) {
+                    hovering = false;
+                }
+            }, { passive: true });
+        }
     } catch (e) {}
     </script>
     """,
@@ -1571,192 +1733,369 @@ components.html(
 )
 st.markdown(
     """<style>
-.stApp{background-color:#F6F5F0;color:#1F2923}
-section[data-testid="stSidebar"]{background-color:#EEECE4;border-right:1px solid #DFDDD2}
-.block-container{padding-top:1.5rem!important;padding-bottom:2rem!important;max-width:1320px}
-.hero-banner{background:linear-gradient(135deg,#1E4635 0%,#2E654B 100%);color:#F8FAF8;padding:1.25rem 1.6rem;border-radius:14px;margin-bottom:1.15rem;box-shadow:0 4px 14px rgba(30,70,53,.12)}
-.hero-banner h1{margin:0;font-size:1.65rem;font-weight:700;letter-spacing:.3px;color:#FFFFFF}
-.hero-banner p{margin:.35rem 0 0;font-size:.93rem;color:#DCECE3}
-.guide-hero{background:#FFFFFF;border:1px solid #E3E0D5;border-radius:12px;padding:1.05rem 1.2rem;margin-bottom:.85rem}
-.guide-kicker{font-size:.72rem;font-weight:700;letter-spacing:1.2px;color:#2E654B;margin-bottom:.2rem}
-.guide-hero h3{margin:0 0 .35rem;font-size:1.15rem;color:#1E4635}
-.guide-hero p{margin:0;font-size:.9rem;line-height:1.55;color:#3E4C44}
-.rubric-grid{display:flex;flex-direction:column;gap:.65rem;margin-bottom:1rem}
-.rubric-card{background:#FFFFFF;border-radius:10px;padding:.85rem 1rem;border:1px solid #E4E2D8;border-left-width:5px;box-shadow:0 1px 4px rgba(0,0,0,.03)}
-.rubric-title{font-weight:700;font-size:.96rem;margin-bottom:.3rem;color:#1E2A23}
-.rubric-body{font-size:.86rem;line-height:1.58;color:#3D4A42}
-.pillar-card{background:#FFFFFF;border:1px solid #E3E0D5;border-radius:10px;padding:.8rem .9rem;height:100%}
-.pillar-title{font-weight:700;font-size:.9rem;color:#1E4635;margin-bottom:.25rem}
-.pillar-text{font-size:.82rem;line-height:1.52;color:#4A5850}
-.kpi-card{background:#FFFFFF;border-radius:11px;padding:.85rem .95rem;border:1px solid #E3E0D5;border-top-width:4px;box-shadow:0 2px 6px rgba(0,0,0,.035);min-height:108px}
-.kpi-label{font-size:.76rem;font-weight:600;color:#627068;letter-spacing:.4px;margin-bottom:.25rem}
-.kpi-value{font-size:1.12rem;font-weight:700;color:#1C2721;margin-bottom:.22rem}
-.kpi-desc{font-size:.78rem;line-height:1.4;color:#55635B}
-.section-mini-title{font-size:.86rem;font-weight:700;color:#1E4635;margin:.75rem 0 .4rem;letter-spacing:.3px}
-.dim-card,.env-card{background:#FFFFFF;border:1px solid #E3E0D5;border-radius:10px;padding:.68rem .78rem;height:100%;box-shadow:0 1px 4px rgba(0,0,0,.025)}
-.dim-head{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:.32rem;flex-wrap:wrap}
-.dim-title,.env-title{font-size:.82rem;font-weight:700;color:#1F2923}
-.dim-badge{font-size:.72rem;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap}
-.dim-badge.lvl-good{background:#E3F3EA;color:#1E6542}
-.dim-badge.lvl-mid{background:#FDF3DF;color:#9E6A0E}
-.dim-badge.lvl-bad{background:#FBE8E8;color:#A82929}
-.dim-badge.lvl-neutral{background:#EFEFE9;color:#55625A}
-.dim-desc{font-size:.75rem;line-height:1.4;color:#55635B}
-.env-bar-bg{background:#ECEAE0;height:7px;border-radius:999px;overflow:hidden;margin:.28rem 0 .35rem}
+:root{color-scheme:dark}
+.stApp{
+  background:radial-gradient(1100px 520px at 14% -8%,rgba(34,116,96,.12),transparent 62%),
+             radial-gradient(900px 460px at 88% 4%,rgba(88,101,242,.08),transparent 60%),
+             #07080D!important;
+  color:#E6EDF3!important;
+}
+header[data-testid="stHeader"]{background:transparent!important}
+[data-testid="stToolbar"]{opacity:.55}
+section[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!important}
+.block-container{padding-top:1rem!important;padding-bottom:2rem!important;max-width:1160px!important}
+
+/* 頂部浮動玻璃導覽列 */
+.top-nav-anchor{display:none}
+[data-testid="stHorizontalBlock"]:has(.top-nav-anchor){
+  background:rgba(15,18,26,.72);
+  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border:1px solid rgba(255,255,255,.09);
+  border-radius:16px;
+  padding:.6rem 1rem;
+  margin-bottom:1.15rem;
+  align-items:center;
+}
+.top-brand{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap}
+.brand-badge{
+  width:32px;height:32px;border-radius:10px;
+  display:inline-flex;align-items:center;justify-content:center;
+  background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);font-size:1rem
+}
+.brand-title{margin:0;font-size:1.12rem;font-weight:700;letter-spacing:.2px;color:#F8FAFC;line-height:1.2}
+.brand-sub{font-size:.76rem;color:#8B949E;margin-left:.15rem}
+
+/* 游標聚光暗黑磨砂玻璃卡片（平時均勻低調暗框，滑鼠滑過處邊框才亮起） */
+.gw-spotlight{
+  position:relative;overflow:hidden;
+  background:rgba(17,20,28,.72)!important;
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  border:1px solid rgba(255,255,255,.085)!important;
+  transition:border-color .22s ease,transform .18s ease;
+}
+.gw-spotlight::before{
+  content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;
+  background:radial-gradient(260px circle at var(--mx,-400px) var(--my,-400px),rgba(255,255,255,.42),rgba(255,255,255,.12) 42%,transparent 75%);
+  -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;
+  pointer-events:none;opacity:0;transition:opacity .2s ease;z-index:2;
+}
+.gw-spotlight::after{
+  content:"";position:absolute;inset:0;
+  background:radial-gradient(300px circle at var(--mx,-400px) var(--my,-400px),rgba(255,255,255,.045),transparent 65%);
+  pointer-events:none;opacity:0;transition:opacity .2s ease;z-index:1;
+}
+.gw-spotlight:hover::before,.gw-spotlight:hover::after{opacity:1}
+
+/* 主舞台各類玻璃卡片 */
+.guide-hero{border-radius:14px;padding:1.1rem 1.3rem;margin-bottom:.95rem}
+.guide-kicker{font-size:.7rem;font-weight:700;letter-spacing:1.5px;color:#6EE7B7;margin-bottom:.25rem;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.guide-hero h3{margin:0 0 .35rem;font-size:1.12rem;color:#F8FAFC}
+.guide-hero p{margin:0;font-size:.88rem;line-height:1.6;color:#9CA3AF}
+
+.rubric-grid{display:flex;flex-direction:column;gap:.6rem;margin-bottom:1rem}
+.rubric-card{border-radius:12px;padding:.85rem 1.05rem;border-left-width:3px!important}
+.rubric-title{font-weight:700;font-size:.94rem;margin-bottom:.28rem;color:#F1F5F9}
+.rubric-body{font-size:.84rem;line-height:1.58;color:#94A3B8}
+.rubric-body strong{color:#E2E8F0}
+
+.pillar-card{border-radius:12px;padding:.85rem .95rem;height:100%}
+.pillar-title{font-weight:700;font-size:.89rem;color:#F1F5F9;margin-bottom:.25rem}
+.pillar-text{font-size:.81rem;line-height:1.54;color:#94A3B8}
+
+.kpi-card{border-radius:13px;padding:.88rem 1rem;border-top-width:2px!important;min-height:106px}
+.kpi-label{font-size:.74rem;font-weight:600;color:#8B949E;letter-spacing:.5px;margin-bottom:.28rem}
+.kpi-value{font-size:1.08rem;font-weight:700;color:#F8FAFC;margin-bottom:.24rem}
+.kpi-desc{font-size:.77rem;line-height:1.42;color:#94A3B8}
+
+.section-mini-title{font-size:.82rem;font-weight:700;color:#CBD5E1;margin:.85rem 0 .45rem;letter-spacing:.4px}
+.dim-card,.env-card{border-radius:12px;padding:.72rem .85rem;height:100%}
+.dim-head{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:.34rem;flex-wrap:wrap}
+.dim-title,.env-title{font-size:.81rem;font-weight:700;color:#E2E8F0}
+.dim-badge{font-size:.71rem;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.dim-badge.lvl-good{background:rgba(16,185,129,.16);color:#6EE7B7;border:1px solid rgba(52,211,153,.28)}
+.dim-badge.lvl-mid{background:rgba(245,158,11,.15);color:#FCD34D;border:1px solid rgba(251,191,36,.28)}
+.dim-badge.lvl-bad{background:rgba(239,68,68,.16);color:#FCA5A5;border:1px solid rgba(248,113,113,.28)}
+.dim-badge.lvl-neutral{background:rgba(148,163,184,.14);color:#CBD5E1;border:1px solid rgba(148,163,184,.24)}
+.dim-desc{font-size:.75rem;line-height:1.42;color:#94A3B8}
+
+.env-bar-bg{background:rgba(255,255,255,.08);height:6px;border-radius:999px;overflow:hidden;margin:.3rem 0 .36rem}
 .env-bar-fill{height:100%;border-radius:999px}
-.env-bar-fill.lvl-good{background:#2A7B52}
-.env-bar-fill.lvl-mid{background:#C98A1B}
-.env-bar-fill.lvl-bad{background:#C93B3B}
-.seller-box{background:#EEF6F1;border:1px solid #C2DEC9;border-left:5px solid #2A7B52;border-radius:10px;padding:.75rem .95rem;margin:.85rem 0 .4rem}
-.seller-box-title{font-size:.92rem;font-weight:700;color:#1E4635;margin-bottom:.2rem}
-.seller-box-sub{font-size:.8rem;color:#3E5448}
-.cpw-result{border:1px solid #E3E0D5;border-left-width:5px;border-radius:10px;padding:.8rem 1rem;margin-top:.35rem}
-.cpw-main{font-size:.98rem;color:#1C2721;margin-bottom:.25rem}
-.cpw-sub{font-size:.85rem;color:#2F3D35;margin-bottom:.35rem}
-.cpw-tip{font-size:.78rem;line-height:1.48;color:#55635B}
-.disposal-card{background:#FFFFFF;border:1px solid #E3E0D5;border-radius:10px;padding:.78rem .88rem;height:100%}
-.disposal-highlight{background:#F5FBF7;border:1.5px solid #2A7B52;box-shadow:0 2px 8px rgba(42,123,82,.08)}
-.disposal-title{font-size:.85rem;font-weight:700;color:#1E4635;margin-bottom:.3rem}
-.disposal-text{font-size:.79rem;line-height:1.5;color:#3E4C44}
-.tag-best{display:inline-block;background:#E3F3EA;color:#1E6542;font-size:.7rem;padding:1px 6px;border-radius:999px;margin-left:4px}
-.risk-high{border-color:#E7C6C4;border-left-color:#C93B3B!important;border-top-color:#C93B3B!important;background:#FFFBFB}
-.risk-mid{border-color:#EADBB5;border-left-color:#C98A1B!important;border-top-color:#C98A1B!important;background:#FFFDF7}
-.risk-b{border-color:#CBE2D8;border-left-color:#3F8267!important;border-top-color:#3F8267!important;background:#F7FCF9}
-.risk-low{border-color:#C3DEC9;border-left-color:#2A7B52!important;border-top-color:#2A7B52!important;background:#F9FDFB}
-.risk-neutral{border-color:#DAD8CE;border-left-color:#6C7A72!important;border-top-color:#6C7A72!important}
+.env-bar-fill.lvl-good{background:linear-gradient(90deg,#10B981,#34D399)}
+.env-bar-fill.lvl-mid{background:linear-gradient(90deg,#D97706,#FBBF24)}
+.env-bar-fill.lvl-bad{background:linear-gradient(90deg,#DC2626,#F87171)}
+
+.seller-box{border-left:3px solid #34D399!important;border-radius:12px;padding:.78rem 1rem;margin:.9rem 0 .45rem}
+.seller-box-title{font-size:.9rem;font-weight:700;color:#6EE7B7;margin-bottom:.2rem}
+.seller-box-sub{font-size:.8rem;color:#94A3B8}
+
+.cpw-result{border-left-width:3px!important;border-radius:12px;padding:.82rem 1rem;margin-top:.38rem}
+.cpw-main{font-size:.96rem;color:#F8FAFC;margin-bottom:.25rem}
+.cpw-sub{font-size:.84rem;color:#CBD5E1;margin-bottom:.35rem}
+.cpw-tip{font-size:.77rem;line-height:1.48;color:#94A3B8}
+
+.disposal-card{border-radius:12px;padding:.82rem .92rem;height:100%}
+.disposal-highlight{border-color:rgba(52,211,153,.45)!important;background:rgba(16,185,129,.08)!important}
+.disposal-title{font-size:.85rem;font-weight:700;color:#F1F5F9;margin-bottom:.3rem}
+.disposal-text{font-size:.79rem;line-height:1.52;color:#94A3B8}
+.disposal-text strong{color:#E2E8F0}
+.tag-best{display:inline-block;background:rgba(16,185,129,.18);color:#6EE7B7;font-size:.7rem;padding:1px 7px;border-radius:999px;margin-left:4px}
+
+/* 狀態色僅做微細強調，不破壞暗黑統一感 */
+.risk-high{border-left-color:rgba(248,113,113,.7)!important;border-top-color:rgba(248,113,113,.55)!important}
+.risk-mid{border-left-color:rgba(251,191,36,.7)!important;border-top-color:rgba(251,191,36,.55)!important}
+.risk-b{border-left-color:rgba(52,211,153,.65)!important;border-top-color:rgba(52,211,153,.5)!important}
+.risk-low{border-left-color:rgba(16,185,129,.75)!important;border-top-color:rgba(16,185,129,.6)!important}
+.risk-neutral{border-left-color:rgba(148,163,184,.45)!important;border-top-color:rgba(148,163,184,.35)!important}
 .eco-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem;margin-bottom:.65rem}
 @media (max-width:768px){.eco-grid{grid-template-columns:1fr}}
-.stButton>button[kind="primary"]{background-color:#23533E!important;border-color:#23533E!important;color:#FFFFFF!important;border-radius:10px;font-weight:600;padding:.55rem 1rem}
-.stButton>button[kind="primary"]:hover{background-color:#1A3F2F!important;border-color:#1A3F2F!important}
-[data-testid="stImage"] img{max-height:140px!important;width:auto!important;max-width:100%!important;object-fit:contain!important;border-radius:8px;border:1px solid #dcd9ce;padding:3px;background:#fff}
+
+/* 通用 Streamlit 元件暗黑磨砂化 */
+[data-testid="stMarkdownContainer"] h1,[data-testid="stMarkdownContainer"] h2,[data-testid="stMarkdownContainer"] h3,[data-testid="stMarkdownContainer"] h4{color:#F8FAFC!important}
+[data-testid="stMarkdownContainer"] p,[data-testid="stMarkdownContainer"] li{color:#CBD5E1}
+[data-testid="stMarkdownContainer"] strong{color:#F8FAFC}
+[data-testid="stMarkdownContainer"] table{width:100%;border-collapse:collapse;background:rgba(17,20,28,.55);border-radius:10px;overflow:hidden;border:1px solid rgba(255,255,255,.08)}
+[data-testid="stMarkdownContainer"] th{background:rgba(255,255,255,.05);color:#F1F5F9;font-weight:600;border-bottom:1px solid rgba(255,255,255,.1)!important;padding:.6rem .75rem!important}
+[data-testid="stMarkdownContainer"] td{border-top:1px solid rgba(255,255,255,.06)!important;color:#CBD5E1;padding:.58rem .75rem!important}
+[data-testid="stCaptionContainer"] p{color:#8B949E!important}
+[data-testid="stCodeBlock"],pre{background:rgba(13,16,23,.9)!important;border:1px solid rgba(255,255,255,.1)!important;border-radius:10px!important}
+[data-testid="stAlert"]{background:rgba(17,20,28,.78)!important;border:1px solid rgba(255,255,255,.12)!important;color:#E6EDF3!important;border-radius:12px!important}
+[data-testid="stExpander"]{background:rgba(17,20,28,.65)!important;border:1px solid rgba(255,255,255,.09)!important;border-radius:12px!important}
+[data-testid="stExpander"] summary{color:#E2E8F0!important}
+[data-testid="stVerticalBlockBorderWrapper"]:has(> div > .stElementContainer){border-color:rgba(255,255,255,.09)!important;background:rgba(17,20,28,.55)!important;border-radius:14px!important}
+
+/* 分頁標籤（Linear 底線風格） */
+.stTabs [data-baseweb="tab-list"]{gap:1.25rem;border-bottom:1px solid rgba(255,255,255,.09);background:transparent}
+.stTabs [data-baseweb="tab"]{color:#8B949E!important;background:transparent!important;padding:.55rem .2rem!important;font-weight:500}
+.stTabs [data-baseweb="tab"][aria-selected="true"]{color:#F8FAFC!important;font-weight:700}
+.stTabs [data-baseweb="tab-highlight"]{background-color:#6EE7B7!important;height:2px!important}
+
+/* Popover 與一般按鈕 */
+[data-testid="stPopover"] > button,.stDownloadButton > button,.stButton > button[kind="secondary"]{
+  background:rgba(255,255,255,.05)!important;
+  border:1px solid rgba(255,255,255,.12)!important;
+  color:#E2E8F0!important;
+  border-radius:999px!important;
+  font-size:.82rem!important;
+  transition:background .18s ease,border-color .18s ease!important;
+}
+[data-testid="stPopover"] > button:hover,.stDownloadButton > button:hover,.stButton > button[kind="secondary"]:hover{
+  background:rgba(255,255,255,.1)!important;
+  border-color:rgba(255,255,255,.24)!important;
+}
+[data-testid="stPopoverBody"]{background:#11151E!important;border:1px solid rgba(255,255,255,.14)!important;border-radius:14px!important}
+
+/* 底部圓潤懸浮玻璃指令列 */
+.gw-dock-anchor{display:none}
+[data-testid="stVerticalBlockBorderWrapper"]:has(.gw-dock-anchor){
+  background:rgba(13,16,24,.84)!important;
+  backdrop-filter:blur(24px)!important;-webkit-backdrop-filter:blur(24px)!important;
+  border:1px solid rgba(255,255,255,.14)!important;
+  border-radius:24px!important;
+  padding:.75rem 1.05rem!important;
+  margin-top:1.35rem!important;
+  box-shadow:0 20px 52px rgba(0,0,0,.72),inset 0 1px 0 rgba(255,255,255,.08)!important;
+}
+@media (min-width:900px){
+  [data-testid="stVerticalBlockBorderWrapper"]:has(.gw-dock-anchor){
+    position:sticky;bottom:14px;z-index:90;
+  }
+}
+
+/* 指令列內輸入控件暗黑玻璃化 */
+[data-testid="stTextArea"] textarea,[data-testid="stNumberInput"] input{
+  background:rgba(255,255,255,.04)!important;
+  border:1px solid rgba(255,255,255,.12)!important;
+  color:#F1F5F9!important;
+  border-radius:14px!important;
+}
+[data-testid="stTextArea"] textarea::placeholder{color:#64748B!important}
+[data-testid="stFileUploaderDropzone"]{
+  background:rgba(255,255,255,.03)!important;
+  border:1px dashed rgba(255,255,255,.18)!important;
+  border-radius:14px!important;
+  padding:.45rem .65rem!important;
+  min-height:76px!important;
+}
+[data-testid="stFileUploaderDropzone"] small,[data-testid="stFileUploaderDropzone"] span{color:#94A3B8!important}
+[data-testid="stFileUploaderDropzone"] button{
+  background:rgba(255,255,255,.08)!important;color:#E2E8F0!important;
+  border:1px solid rgba(255,255,255,.16)!important;border-radius:999px!important;
+}
+[data-testid="stRadio"] > div{gap:.35rem!important}
+[data-testid="stRadio"] label{
+  background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);
+  border-radius:999px;padding:.2rem .75rem!important;margin:0!important;
+}
+[data-testid="stRadio"] label p{font-size:.8rem!important;color:#CBD5E1!important}
+
+/* Mercury 雙層半透明玻璃外框 ＋ 主按鈕（水波紋 Canvas 浮層由 JS 動態跟隨游標繪製） */
+.stButton:has(> button[kind="primary"]),.stButton:has(> [data-testid="stBaseButton-primary"]){
+  padding:4px;
+  border-radius:999px;
+  background:rgba(255,255,255,.07);
+  border:1px solid rgba(255,255,255,.16);
+  backdrop-filter:blur(12px);
+}
+.stButton > button[kind="primary"],[data-testid="stBaseButton-primary"]{
+  position:relative;overflow:hidden;
+  background:linear-gradient(135deg,#175C4C 0%,#1E7461 100%)!important;
+  border:none!important;
+  color:#F8FAFC!important;
+  border-radius:999px!important;
+  font-weight:600!important;
+  padding:.62rem 1.2rem!important;
+  box-shadow:0 4px 18px rgba(23,92,76,.4)!important;
+  transition:transform .15s ease,filter .2s ease!important;
+}
+.stButton > button[kind="primary"]:hover,[data-testid="stBaseButton-primary"]:hover{
+  filter:brightness(1.08);
+}
+.stButton > button[kind="primary"]:active,[data-testid="stBaseButton-primary"]:active{
+  transform:scale(.98);
+}
+
+[data-testid="stImage"] img{
+  max-height:110px!important;width:auto!important;max-width:100%!important;
+  object-fit:contain!important;border-radius:10px;
+  border:1px solid rgba(255,255,255,.15);padding:3px;background:rgba(255,255,255,.04)
+}
 </style>""",
     unsafe_allow_html=True,
 )
 
-# --- 側邊欄：工具簡介、知識庫開關與檢驗紀錄 ---
-with st.sidebar:
-    st.header("🌿 工具簡介")
+# --- 頂部懸浮玻璃導覽列（整合工具簡介、知識庫開關與檢驗紀錄，釋放全寬主舞台） ---
+nav_brand, nav_kb, nav_hist, nav_info = st.columns([2.5, 0.85, 0.9, 0.65], vertical_alignment="center")
+with nav_brand:
     st.markdown(
-        "協助消費者快速比對服飾的**品牌環保宣稱**與**實際材質成分**，涵蓋完整永續體檢：\n"
-        "- **雙核心評分**：漂綠風險 3 檔 × 永續表現 A～D 4 級\n"
-        "- **網購免水洗標快篩**：沒標籤也能查缺漏並生成賣家提問\n"
-        "- **混紡回收與環境足跡**：解析三級回收、耗水與微塑膠風險\n"
-        "- **延壽洗護與在地汰換**：單次穿著成本計算與台灣循環去處"
+        """
+        <span class="top-nav-anchor"></span>
+        <div class="top-brand">
+            <span class="brand-badge">🌿</span>
+            <span class="brand-title">服飾永續與漂綠檢驗助手</span>
+            <span class="brand-sub">核對成分認證 · 解析混紡回收 · 漂綠七宗罪查核</span>
+        </div>
+        """,
+        unsafe_allow_html=True,
     )
 
-    st.divider()
-    st.subheader("📚 永續規範知識庫")
-    use_kb = st.toggle(
-        "開啟知識庫",
-        value=True,
-        help="開啟後會參考本地服飾永續規範文件進行審查；關閉則僅依 AI 內建知識判讀",
-    )
-    if use_kb:
-        if KB_FILES:
-            st.caption(f"目前狀態：已開啟（共載入 **{len(KB_FILES)}** 份規範文件）")
-            st.caption("  \n".join(f"• `{f}`" for f in KB_FILES))
+with nav_kb:
+    with st.popover("📚 知識庫", use_container_width=True):
+        st.subheader("📚 永續規範知識庫")
+        use_kb = st.toggle(
+            "開啟知識庫",
+            value=True,
+            help="開啟後會參考本地服飾永續規範文件進行審查；關閉則僅依 AI 內建知識判讀",
+        )
+        if use_kb:
+            if KB_FILES:
+                st.caption(f"目前狀態：已開啟（共載入 **{len(KB_FILES)}** 份規範文件）")
+                st.caption("  \n".join(f"• `{f}`" for f in KB_FILES))
+            else:
+                st.warning("⚠️ 尚未在 `kb_docs` 資料夾偵測到 `.docx` 檔案")
         else:
-            st.warning("⚠️ 尚未在 `kb_docs` 資料夾偵測到 `.docx` 檔案")
-    else:
-        st.caption("目前狀態：已關閉（本次將僅依 AI 內建知識判讀）")
-    for warn in KB_WARNINGS:
-        st.warning(warn)
+            st.caption("目前狀態：已關閉（本次將僅依 AI 內建知識判讀）")
+        for warn in KB_WARNINGS:
+            st.warning(warn)
 
-    if scan_history:
-        st.divider()
+with nav_hist:
+    with st.popover(f"🕘 紀錄 ({len(scan_history)})", use_container_width=True):
         st.subheader("🕘 本次檢驗紀錄")
-        for rec in scan_history:
-            if st.button(f"{rec['label']}（{rec['time']}）", key=f"hist_{rec['id']}", use_container_width=True):
-                st.session_state["current_report"] = rec
-                st.rerun()
+        if scan_history:
+            for rec in scan_history:
+                if st.button(f"{rec['label']}（{rec['time']}）", key=f"hist_{rec['id']}", use_container_width=True):
+                    st.session_state["current_report"] = rec
+                    st.rerun()
+        else:
+            st.caption("尚無檢驗紀錄；送出分析後會自動保留最近 5 筆結果。")
 
-# --- 主畫面頁首 ---
-st.markdown(
-    """
-    <div class="hero-banner">
-        <h1>🌿 服飾永續與漂綠檢驗助手</h1>
-        <p>上傳水洗標與品牌宣傳圖文，即時核對成分認證、解析混紡回收難度、查核漂綠風險並提供洗護建議</p>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
+with nav_info:
+    with st.popover("ℹ️ 簡介", use_container_width=True):
+        st.subheader("🌿 工具簡介")
+        st.markdown(
+            "協助消費者快速比對服飾的**品牌環保宣稱**與**實際材質成分**，涵蓋完整永續體檢：\n"
+            "- **雙核心評分**：漂綠風險 3 檔 × 永續表現 A～D 4 級\n"
+            "- **網購免水洗標快篩**：沒標籤也能查缺漏並生成賣家提問\n"
+            "- **混紡回收與環境足跡**：解析三級回收、耗水與微塑膠風險\n"
+            "- **延壽洗護與在地汰換**：單次穿著成本計算與台灣循環去處"
+        )
 
-# --- 左右固定對照工作台（輸入左、報告／評分說明右，避免結果一路往下跳） ---
-col_input, col_stage = st.columns([1, 1.38], gap="large")
+# --- 上方主舞台佔位區（報告結果／雙核心評分說明置於視覺主角位置） ---
+stage_container = st.container()
 
-with col_input:
-    with st.container(border=True):
+# --- 底部圓潤懸浮玻璃指令列（輸入與即時水波紋送檢按鈕） ---
+with st.container(border=True):
+    st.markdown('<span class="gw-dock-anchor"></span>', unsafe_allow_html=True)
+    dock_top_l, dock_top_r = st.columns([2.3, 1.0], vertical_alignment="center")
+    with dock_top_l:
         input_mode = st.radio(
             "選擇檢驗情境",
             ("🏷️ 現場／已有衣服（拍水洗標）", "🛒 網購下單前（免水洗標）"),
             horizontal=True,
+            label_visibility="collapsed",
         )
         is_online_mode = input_mode.startswith("🛒")
-
+    with dock_top_r:
         if is_online_mode:
-            st.subheader("📝 步驟一：貼上賣場材質規格與宣傳文案")
-            claim_text = st.text_area(
-                "貼上賣場寫的成分說明、產地或環保宣傳（就算商家沒寫比例也可直接貼上）：",
-                placeholder="例如：賣場寫『親膚環保棉質、永續穿搭首選』，規格寫『棉 65%、聚酯纖維 35%』（若賣場完全沒寫比例也直接貼上，AI 會幫你抓出缺漏並生成賣家提問！）",
-                height=120,
-                max_chars=MAX_CLAIM_CHARS,
-                label_visibility="collapsed",
-            )
-            st.markdown("<div style='height:4px'></div>", unsafe_allow_html=True)
-            st.subheader("🖼️ 步驟二：網購商品頁／規格區截圖（選填）")
-            st.caption("✅ 請截：成分比例／產地、認證標章或證書、環保宣稱圖　｜　❌ 免截：穿搭照、尺寸表、評價")
-            uploaded_files = st.file_uploader(
-                f"可上傳網購商品頁、材質規格表或賣場宣稱截圖（最多 {MAX_IMAGES} 張）",
-                type=["jpg", "jpeg", "png", "webp"],
-                accept_multiple_files=True,
-                key="unified_uploader",
-            )
-            camera_photo = None
+            enable_camera = False
+            st.caption("✅ 截圖規格／認證 ｜ ❌ 免截穿搭評價")
         else:
-            st.subheader("📸 步驟一：上傳或拍攝水洗標")
-            uploaded_files = st.file_uploader(
-                f"可上傳「成分水洗標」、「環保吊牌」、「實體海報」或「商品頁截圖」（最多 {MAX_IMAGES} 張）",
-                type=["jpg", "jpeg", "png", "webp"],
-                accept_multiple_files=True,
-                key="unified_uploader",
-            )
-            enable_camera = st.toggle("📷 啟用相機現場拍攝（適合手機逛街實測）", value=False)
-            camera_photo = st.camera_input("對準衣物水洗標或吊牌拍照") if enable_camera else None
+            enable_camera = st.toggle("📷 相機現場拍攝", value=False)
 
-        raw_inputs = list(uploaded_files or [])
-        if camera_photo is not None:
-            raw_inputs.append(camera_photo)
-        if len(raw_inputs) > MAX_IMAGES:
-            st.warning(f"⚠️ 單次分析上限為 {MAX_IMAGES} 張圖片，已自動採用前 {MAX_IMAGES} 張。")
-            raw_inputs = raw_inputs[:MAX_IMAGES]
+    dock_upload, dock_text, dock_cta = st.columns([1.2, 1.85, 0.95], vertical_alignment="bottom")
+    with dock_upload:
+        uploader_label = (
+            f"上傳賣場規格或宣稱截圖（最多 {MAX_IMAGES} 張）"
+            if is_online_mode
+            else f"上傳水洗標／吊牌或商品頁（最多 {MAX_IMAGES} 張）"
+        )
+        uploaded_files = st.file_uploader(
+            uploader_label,
+            type=["jpg", "jpeg", "png", "webp"],
+            accept_multiple_files=True,
+            key="unified_uploader",
+            label_visibility="collapsed",
+        )
+    with dock_text:
+        text_placeholder = (
+            "貼上賣場成分說明、產地或環保宣傳（就算商家沒寫比例也能貼上，AI 會抓缺漏並生成賣家提問）..."
+            if is_online_mode
+            else "選填品牌宣傳文案或環保宣言（未填寫則自動進行水洗標單獨體檢）..."
+        )
+        claim_text = st.text_area(
+            "品牌宣傳文案或賣場規格",
+            placeholder=text_placeholder,
+            height=78,
+            max_chars=MAX_CLAIM_CHARS,
+            label_visibility="collapsed",
+        )
+    with dock_cta:
+        run_real_ai = st.button("🔍 開始 AI 永續快篩", type="primary", use_container_width=True)
 
-        processed_images: list[bytes] = []
-        if raw_inputs:
-            thumb_cols = st.columns(3)
-            for i, file in enumerate(raw_inputs):
-                img_bytes = compress_image(file.getvalue())
-                processed_images.append(img_bytes)
-                with thumb_cols[i % 3]:
-                    st.image(img_bytes, caption=f"圖片 {i + 1} ({len(img_bytes) // 1024}KB)")
+    camera_photo = st.camera_input("對準衣物水洗標或吊牌拍照") if enable_camera else None
 
-        if not is_online_mode:
-            st.markdown("<div style='height:6px'></div>", unsafe_allow_html=True)
-            st.subheader("📝 步驟二：品牌宣傳文案（選填）")
-            claim_text = st.text_area(
-                "貼上商品頁面描述、環保宣言或吊牌文案（未填寫則自動進行水洗標單獨體檢）：",
-                placeholder="例如：本款採用 Eco-Conscious 環境友善純淨棉料製成，愛地球永續穿搭首選...",
-                height=115,
-                max_chars=MAX_CLAIM_CHARS,
-                label_visibility="collapsed",
-            )
+    raw_inputs = list(uploaded_files or [])
+    if camera_photo is not None:
+        raw_inputs.append(camera_photo)
+    if len(raw_inputs) > MAX_IMAGES:
+        st.warning(f"⚠️ 單次分析上限為 {MAX_IMAGES} 張圖片，已自動採用前 {MAX_IMAGES} 張。")
+        raw_inputs = raw_inputs[:MAX_IMAGES]
 
-        run_real_ai = st.button("🔍 開始 AI 永續快篩分析", type="primary", use_container_width=True)
-        st.caption("💡 圖片僅於記憶體即時判讀，絕不儲存於硬碟；網購無水洗標或未附國際認證時，系統仍會公正體檢並附上賣家提問範本。")
+    processed_images: list[bytes] = []
+    if raw_inputs:
+        thumb_cols = st.columns(min(6, len(raw_inputs)))
+        for i, file in enumerate(raw_inputs):
+            img_bytes = compress_image(file.getvalue())
+            processed_images.append(img_bytes)
+            with thumb_cols[i % len(thumb_cols)]:
+                st.image(img_bytes, caption=f"圖 {i + 1} ({len(img_bytes) // 1024}KB)")
 
-with col_stage:
+    st.caption("💡 圖片僅於記憶體即時判讀，絕不儲存於硬碟；網購無水洗標或未附國際認證時，系統仍會公正體檢並附上賣家提問範本。")
+
+with stage_container:
     if run_real_ai:
         if not processed_images and not claim_text.strip():
-            st.warning("👆 請先在左側上傳照片，或貼上賣場規格與宣傳文案再開始分析！")
+            st.warning("👇 請先在下方指令列上傳照片，或貼上賣場規格與宣傳文案再開始分析！")
             if st.session_state["current_report"]:
                 render_report_dashboard(st.session_state["current_report"])
             else:
