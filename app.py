@@ -1075,8 +1075,150 @@ def parse_sustain_data(
     }
 
 
-def render_kpi_cards(kpi: dict[str, tuple[str, str, str]], sdata: dict | None = None) -> None:
-    """渲染報告頂部的 4 張視覺化體檢總覽卡（漂綠風險 × 永續表現 A～D × 混紡回收 × 國際認證）"""
+def compute_star_rating(kpi: dict[str, tuple[str, str, str]], sdata: dict | None = None) -> dict:
+    """依漂綠風險(3★)、永續表現(4★)、混紡回收(3★)計算滿分 10 顆星，並判定是否啟用國際認證璀璨金星"""
+    risk_title = kpi["risk"][0]
+    if "🟢" in risk_title or "低風險" in risk_title:
+        risk_stars: int | None = 3
+    elif "🟡" in risk_title or "中風險" in risk_title:
+        risk_stars = 2
+    elif "🔴" in risk_title or "高風險" in risk_title:
+        risk_stars = 1
+    else:
+        risk_stars = None
+
+    eco_level = (sdata or {}).get("eco_grade", {}).get("level", "B")
+    eco_stars = {"A": 4, "B": 3, "C": 2, "D": 1}.get(str(eco_level).upper(), 3)
+
+    rec_title = kpi["recycling"][0]
+    if "第一級" in rec_title:
+        rec_stars: int | None = 3
+    elif "第二級" in rec_title:
+        rec_stars = 2
+    elif "第三級" in rec_title:
+        rec_stars = 1
+    else:
+        rec_stars = None
+
+    parts = [(risk_stars, 3), (eco_stars, 4), (rec_stars, 3)]
+    total_stars = sum(val for val, _ in parts if val is not None)
+    max_stars = sum(mx for val, mx in parts if val is not None) or 10
+
+    cert_title = kpi["certs"][0]
+    cert_bonus_lvl = (sdata or {}).get("dims", {}).get("cert_bonus", {}).get("level", "無")
+    is_certified = bool(cert_title.startswith("✅") or cert_bonus_lvl == "有")
+    if cert_title.startswith("✅"):
+        cert_names = cert_title.replace("✅ ", "", 1).strip()
+    elif is_certified:
+        cert_names = str((sdata or {}).get("dims", {}).get("cert_bonus", {}).get("desc", "")).strip()
+    else:
+        cert_names = ""
+
+    ratio = total_stars / max(1, max_stars)
+    if ratio >= 0.9:
+        verdict = "標竿級永續首選" if is_certified else "極佳永續與透明表現"
+    elif ratio >= 0.75:
+        verdict = "表現優秀・安心日常之選"
+    elif ratio >= 0.6:
+        verdict = "表現中等・部分細節可再留意"
+    elif ratio >= 0.45:
+        verdict = "偏多環境或行銷權衡・建議審慎評估"
+    else:
+        verdict = "高風險／高負擔・建議優先尋找替代款"
+
+    return {
+        "risk_stars": risk_stars,
+        "eco_stars": eco_stars,
+        "rec_stars": rec_stars,
+        "total_stars": total_stars,
+        "max_stars": max_stars,
+        "is_certified": is_certified,
+        "cert_names": cert_names,
+        "verdict": verdict,
+    }
+
+
+def _render_star_row_html(
+    filled: int | None,
+    total: int,
+    is_certified: bool,
+    size: str = "sm",
+) -> str:
+    """渲染純內嵌向量星級列（具國際認證時升級為璀璨金黃星＋閃耀光暈，無認證為沉穩霧金星）"""
+    sz_cls = "sz-lg" if size == "lg" else "sz-sm"
+    rad_cls = "is-cert-mode" if is_certified else "is-std-mode"
+    stars_buf: list[str] = []
+    for idx in range(total):
+        is_on = filled is not None and idx < filled
+        if is_on:
+            state_cls = "is-filled is-radiant" if is_certified else "is-filled is-standard"
+            shine_path = (
+                '<path class="gw-star-shine" d="M12 2.9l2.45 5.15 5.45.72-4.05 3.8.98 5.43L12 15.35V2.9z"/>'
+                if is_certified
+                else ""
+            )
+        else:
+            state_cls = "is-empty"
+            shine_path = ""
+        stars_buf.append(
+            f'<span class="gw-star {sz_cls} {state_cls}" style="--si:{idx}" aria-hidden="true">'
+            '<svg viewBox="0 0 24 24" width="100%" height="100%" focusable="false">'
+            '<path class="gw-star-body" d="M12 2.4l2.92 6.08 6.68.88-4.88 4.66 1.22 6.64L12 17.46l-5.94 3.2 1.22-6.64L2.4 9.36l6.68-.88L12 2.4z"/>'
+            f"{shine_path}"
+            "</svg></span>"
+        )
+    return f'<span class="gw-stars {sz_cls} {rad_cls}">{"".join(stars_buf)}</span>'
+
+
+def render_star_summary_banner(star_info: dict) -> None:
+    """渲染報告最上方的 10 顆星綜合評分橫幅卡（含國際認證璀璨金星特效）"""
+    is_cert = bool(star_info.get("is_certified"))
+    total_s = int(star_info.get("total_stars", 0))
+    max_s = int(star_info.get("max_stars", 10))
+    cert_names = str(star_info.get("cert_names", "")).strip()
+
+    banner_cls = "star-summary-banner gw-spotlight is-certified" if is_cert else "star-summary-banner gw-spotlight"
+    if is_cert:
+        badge_text = f"✨ 國際認證璀璨金星加持｜{cert_names}" if cert_names else "✨ 國際認證璀璨金星加持"
+        badge_cls = "star-cert-badge is-radiant"
+    else:
+        badge_text = "一般星級顯示・無國際認證不扣分"
+        badge_cls = "star-cert-badge is-standard"
+
+    stars_html = _render_star_row_html(total_s, max_s, is_cert, size="lg")
+    r_txt = f"{star_info['risk_stars']}/3★" if star_info.get("risk_stars") is not None else "待判定"
+    e_txt = f"{star_info['eco_stars']}/4★" if star_info.get("eco_stars") is not None else "待判定"
+    c_txt = f"{star_info['rec_stars']}/3★" if star_info.get("rec_stars") is not None else "待判定"
+
+    banner_html = (
+        f'<div class="{banner_cls}">'
+        '<div class="star-banner-top">'
+        '<span class="star-banner-kicker">⭐ 綜合永續總評</span>'
+        f'<span class="{badge_cls}">{html.escape(badge_text)}</span>'
+        "</div>"
+        '<div class="star-banner-main">'
+        f'<div class="star-score-num">{total_s} <span class="star-score-max">/ {max_s} 顆星</span></div>'
+        f'<div class="star-banner-stars">{stars_html}</div>'
+        f'<span class="star-verdict-pill">{html.escape(str(star_info.get("verdict", "")))}</span>'
+        "</div>"
+        '<div class="star-sub-pills">'
+        f'<span class="star-sub-pill">🛡️ 漂綠風險 {html.escape(r_txt)}</span>'
+        f'<span class="star-sub-pill">🌿 永續表現 {html.escape(e_txt)}</span>'
+        f'<span class="star-sub-pill">♻️ 混紡回收 {html.escape(c_txt)}</span>'
+        "</div>"
+        "</div>"
+    )
+    st.markdown(banner_html, unsafe_allow_html=True)
+
+
+def render_kpi_cards(
+    kpi: dict[str, tuple[str, str, str]],
+    sdata: dict | None = None,
+    star_info: dict | None = None,
+) -> None:
+    """渲染報告頂部的 4 張視覺化體檢總覽卡（含漂綠 3★、永續 4★、回收 3★ 與國際認證璀璨金星標記）"""
+    s_info = star_info or compute_star_rating(kpi, sdata)
+    is_cert = bool(s_info["is_certified"])
     eco = (sdata or {}).get("eco_grade", {"level": "B", "desc": "依材質與認證綜合評估"})
     eco_map = {
         "A": ("🏅 A 級｜標竿永續", eco["desc"], "risk-low"),
@@ -1085,19 +1227,32 @@ def render_kpi_cards(kpi: dict[str, tuple[str, str, str]], sdata: dict | None = 
         "D": ("🪨 D 級｜高環境負擔", eco["desc"], "risk-high"),
     }
     eco_card = eco_map.get(eco.get("level", "B"), ("👕 B 級｜日常友善", eco["desc"], "risk-b"))
+
+    def _star_line(filled: int | None, total: int) -> str:
+        row = _render_star_row_html(filled, total, is_cert, size="sm")
+        num_txt = f"{filled} / {total} 顆星" if filled is not None else "待判定"
+        return f'<div class="kpi-star-line">{row}<span class="kpi-star-num">{html.escape(num_txt)}</span></div>'
+
+    cert_fx_html = (
+        '<div class="kpi-star-line"><span class="kpi-cert-fx is-radiant">✨ 璀璨金星特效已啟用</span></div>'
+        if is_cert
+        else '<div class="kpi-star-line"><span class="kpi-cert-fx is-standard">一般星級（無標章不扣分）</span></div>'
+    )
+
     cards = [
-        ("漂綠風險評級", *kpi["risk"]),
-        ("永續表現分級", *eco_card),
-        ("混紡回收分級", *kpi["recycling"]),
-        ("國際認證（加分項）", *kpi["certs"]),
+        ("漂綠風險評級", *kpi["risk"], _star_line(s_info["risk_stars"], 3), ""),
+        ("永續表現分級", *eco_card, _star_line(s_info["eco_stars"], 4), ""),
+        ("混紡回收分級", *kpi["recycling"], _star_line(s_info["rec_stars"], 3), ""),
+        ("國際認證（加分項）", *kpi["certs"], cert_fx_html, "is-cert-gold" if is_cert else ""),
     ]
     cards_html = "".join(
-        f'<div class="kpi-card gw-spotlight {style_cls}">'
+        f'<div class="kpi-card gw-spotlight {style_cls} {extra_cls}">'
         f'<div class="kpi-label">{html.escape(label)}</div>'
         f'<div class="kpi-value">{html.escape(value)}</div>'
+        f"{mid_html}"
         f'<div class="kpi-desc">{html.escape(desc)}</div>'
-        f"</div>"
-        for label, value, desc, style_cls in cards
+        "</div>"
+        for label, value, desc, style_cls, mid_html, extra_cls in cards
     )
     st.markdown(f'<div class="h-kpi-track">{cards_html}</div>', unsafe_allow_html=True)
 
@@ -1279,7 +1434,7 @@ def render_scoring_guide(compact: bool = False) -> None:
                         <h3 class="h-panel-title">🎯 我們如何判定漂綠風險與永續表現？</h3>
                         <p class="h-panel-lead">本系統採<strong>「雙核心獨立評分」</strong>：<strong>漂綠風險（🔴／🟡／🟢）</strong>純看商家有沒有誇大環保或名實不符；<strong>永續表現分級（🏅 A～🪨 D 級）</strong>則純看衣服本身對地球的友善度，讓「沒漂綠但為一般傳統或混紡衣」也能獲得客觀評估。</p>
                     </div>
-                    <div class="h-panel-foot">📚 永續表現四級係參考歐盟 PEFCR v3.1、法國 Ecobalyse 核心指標、Textile Exchange PFMM 與 Made-By 纖維基準轉化，僅供消費端快速體檢參考。</div>
+                    <div class="h-panel-foot">⭐ 綜合評分為滿分 10 顆星（漂綠 3★ ＋ 永續 4★ ＋ 回收 3★）；若具國際第三方認證，星星將自動升級為璀璨金黃星。<br>📚 永續表現四級係參考歐盟 PEFCR v3.1、法國 Ecobalyse 核心指標、Textile Exchange PFMM 與 Made-By 纖維基準轉化，僅供消費端快速體檢參考。</div>
                 </div>
                 <div class="h-deck-panel gw-spotlight">
                     <div>
@@ -1467,7 +1622,9 @@ def render_report_dashboard(record: dict) -> None:
     if record.get("truncated"):
         st.warning("⚠️ 本次報告內容較長，末尾可能受限於單次輸出上限而略微截斷；建議可重新分析或精簡輸入文字。")
 
-    render_kpi_cards(kpi, sdata)
+    star_info = compute_star_rating(kpi, sdata)
+    render_star_summary_banner(star_info)
+    render_kpi_cards(kpi, sdata, star_info)
     render_sustain_dimensions(sdata)
     st.markdown("<div style='height:10px'></div>", unsafe_allow_html=True)
 
@@ -3113,10 +3270,113 @@ section[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!i
 .pillar-title{font-weight:700;font-size:.9rem;color:#1F262E;margin-bottom:.25rem}
 .pillar-text{font-size:.82rem;line-height:1.54;color:#3E4752}
 
-.kpi-card{border-radius:13px;padding:.92rem 1.05rem;border-top-width:2.5px!important;min-height:108px}
+.kpi-card{border-radius:13px;padding:.92rem 1.05rem;border-top-width:2.5px!important;min-height:118px}
+.kpi-card.is-cert-gold{
+  border-color:rgba(218,162,38,.52)!important;
+  background:linear-gradient(145deg,rgba(255,249,224,.90),rgba(245,238,216,.84))!important;
+  box-shadow:0 10px 26px rgba(198,142,20,.15),inset 0 1px 0 rgba(255,253,238,.95)!important;
+}
 .kpi-label{font-size:.75rem;font-weight:600;color:#5A646E;letter-spacing:.5px;margin-bottom:.28rem}
-.kpi-value{font-size:1.1rem;font-weight:700;color:#1F262E;margin-bottom:.24rem}
+.kpi-value{font-size:1.1rem;font-weight:700;color:#1F262E;margin-bottom:.26rem}
 .kpi-desc{font-size:.79rem;line-height:1.45;color:#3E4752}
+.kpi-star-line{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:.12rem 0 .34rem}
+.kpi-star-num{font-size:.73rem;font-weight:700;color:#5A646E;letter-spacing:.2px}
+.kpi-cert-fx{
+  display:inline-flex;align-items:center;gap:4px;
+  font-size:.72rem;font-weight:700;padding:2px 9px;border-radius:999px;
+}
+.kpi-cert-fx.is-radiant{
+  background:linear-gradient(135deg,#FFF4C4 0%,#FFE184 100%);
+  color:#7A4B00;border:1px solid rgba(206,142,16,.48);
+  box-shadow:0 2px 8px rgba(235,174,24,.22);
+}
+.kpi-cert-fx.is-standard{
+  background:rgba(42,49,56,.07);color:#5A646E;border:1px solid rgba(42,49,56,.12);
+}
+
+/* 綜合 10 顆星總評橫幅 ＋ 普通霧金星 vs. 國際認證璀璨金黃星 */
+.star-summary-banner{
+  border-radius:15px;padding:.95rem 1.2rem;margin-bottom:.78rem;
+  border:1px solid rgba(42,49,56,.12)!important;
+}
+.star-summary-banner.is-certified{
+  background:linear-gradient(135deg,rgba(255,250,226,.92) 0%,rgba(248,239,204,.88) 55%,rgba(255,246,210,.92) 100%)!important;
+  border:1.5px solid rgba(218,162,38,.58)!important;
+  box-shadow:0 12px 30px rgba(202,146,18,.18),inset 0 1px 0 rgba(255,254,242,.96)!important;
+}
+.star-banner-top{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+  margin-bottom:.42rem;
+}
+.star-banner-kicker{font-size:.78rem;font-weight:700;color:#4B5660;letter-spacing:.6px}
+.star-cert-badge{
+  font-size:.73rem;font-weight:700;padding:3px 10px;border-radius:999px;line-height:1.25;
+}
+.star-cert-badge.is-radiant{
+  background:linear-gradient(135deg,#FFF3BE 0%,#FFD86E 100%);
+  color:#744500;border:1px solid rgba(204,138,12,.52);
+  box-shadow:0 2px 10px rgba(242,182,28,.28);
+}
+.star-cert-badge.is-standard{
+  background:rgba(42,49,56,.07);color:#5A646E;border:1px solid rgba(42,49,56,.12);
+}
+.star-banner-main{
+  display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:.52rem;
+}
+.star-score-num{font-size:1.52rem;font-weight:800;color:#1F262E;line-height:1.1;letter-spacing:-.02em}
+.star-score-max{font-size:.88rem;font-weight:600;color:#5A646E;margin-left:1px}
+.star-summary-banner.is-certified .star-score-num{color:#7B4D00}
+.star-banner-stars{display:inline-flex;align-items:center}
+.star-verdict-pill{
+  font-size:.79rem;font-weight:700;padding:3px 11px;border-radius:999px;
+  background:rgba(255,253,249,.78);color:#274E45;border:1px solid rgba(39,78,69,.20);
+}
+.star-summary-banner.is-certified .star-verdict-pill{
+  background:rgba(255,253,246,.88);color:#744500;border-color:rgba(206,142,16,.38);
+}
+.star-sub-pills{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.star-sub-pill{
+  font-size:.74rem;font-weight:600;color:#3E4752;
+  padding:2px 9px;border-radius:999px;
+  background:rgba(255,253,249,.64);border:1px solid rgba(42,49,56,.09);
+}
+
+.gw-stars{display:inline-flex;align-items:center;gap:3px;vertical-align:middle}
+.gw-stars.sz-lg{gap:4px}
+.gw-star{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+.gw-star.sz-lg{width:22px;height:22px}
+.gw-star.sz-sm{width:15px;height:15px}
+.gw-star svg{display:block;overflow:visible}
+.gw-star.is-filled.is-standard .gw-star-body{
+  fill:#A89472;stroke:#806D4E;stroke-width:1.1;stroke-linejoin:round;
+}
+.gw-star.is-empty .gw-star-body{
+  fill:rgba(42,49,56,.13);stroke:rgba(42,49,56,.18);stroke-width:1;stroke-linejoin:round;
+}
+.gw-stars.is-cert-mode .gw-star.is-empty .gw-star-body{
+  fill:rgba(205,152,32,.18);stroke:rgba(198,140,18,.32);
+}
+@keyframes gwStarSparkle{
+  0%,100%{
+    transform:scale(1);
+    filter:drop-shadow(0 0 3px rgba(255,212,72,.82)) drop-shadow(0 0 8px rgba(245,176,18,.52));
+  }
+  50%{
+    transform:scale(1.11);
+    filter:drop-shadow(0 0 6px rgba(255,244,176,.98)) drop-shadow(0 0 14px rgba(250,192,28,.82));
+  }
+}
+.gw-star.is-filled.is-radiant{
+  animation:gwStarSparkle 2.4s ease-in-out infinite;
+  animation-delay:calc(var(--si, 0) * 140ms);
+  transform-origin:center;
+}
+.gw-star.is-filled.is-radiant .gw-star-body{
+  fill:#F6BA1E;stroke:#C27605;stroke-width:1.05;stroke-linejoin:round;
+}
+.gw-star.is-filled.is-radiant .gw-star-shine{
+  fill:#FFF8CC;opacity:.84;
+}
 
 .section-mini-title{font-size:.84rem;font-weight:700;color:#323A43;margin:.85rem 0 .45rem;letter-spacing:.4px}
 .dim-card,.env-card{border-radius:12px;padding:.75rem .88rem;height:100%}
@@ -3791,6 +4051,7 @@ body.gw-about-open #gw-about-overlay{
 @media (prefers-reduced-motion:reduce){
   #root,#gw-about-overlay,.st-key-gw_left_hist_drawer,.gw-hist-drawer,.st-key-gw_bottom_dock,.gw-fixed-dock,.block-container{transition:none!important}
   #root,#gw-about-overlay{transform:none!important}
+  .gw-star.is-filled.is-radiant{animation:none!important;transform:none!important;filter:drop-shadow(0 0 4px rgba(245,180,24,.55))!important}
   .ab-rv-armed,.ab-rv-armed.ab-rv-left,.ab-rv-armed.ab-rv-right,.ab-rv-armed.ab-rv-back,.ab-rv-armed.ab-rv-front{
     opacity:1!important;transform:none!important;filter:none!important;transition:none!important;
   }
