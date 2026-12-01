@@ -789,18 +789,17 @@ def render_kpi_cards(kpi: dict[str, tuple[str, str, str]], sdata: dict | None = 
         ("混紡回收分級", *kpi["recycling"]),
         ("國際認證（加分項）", *kpi["certs"]),
     ]
-    cols = st.columns(4)
-    for col, (label, value, desc, style_cls) in zip(cols, cards):
-        col.markdown(
-            f"""
-            <div class="kpi-card gw-spotlight {style_cls}">
-                <div class="kpi-label">{html.escape(label)}</div>
-                <div class="kpi-value">{html.escape(value)}</div>
-                <div class="kpi-desc">{html.escape(desc)}</div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
+    cards_html = "".join(
+        f"""
+        <div class="kpi-card gw-spotlight {style_cls}">
+            <div class="kpi-label">{html.escape(label)}</div>
+            <div class="kpi-value">{html.escape(value)}</div>
+            <div class="kpi-desc">{html.escape(desc)}</div>
+        </div>
+        """
+        for label, value, desc, style_cls in cards
+    )
+    st.markdown(f'<div class="h-kpi-track">{cards_html}</div>', unsafe_allow_html=True)
 
 
 def render_sustain_dimensions(sdata: dict) -> None:
@@ -819,20 +818,19 @@ def render_sustain_dimensions(sdata: dict) -> None:
         ),
     ]
     st.markdown("<div class='section-mini-title'>🌱 4 大永續體檢維度</div>", unsafe_allow_html=True)
-    cols = st.columns(4)
-    for col, (title, badge, desc, cls) in zip(cols, items):
-        col.markdown(
-            f"""
-            <div class="dim-card gw-spotlight">
-                <div class="dim-head">
-                    <span class="dim-title">{html.escape(title)}</span>
-                    <span class="dim-badge {cls}">{html.escape(badge)}</span>
-                </div>
-                <div class="dim-desc">{html.escape(desc)}</div>
+    dims_html = "".join(
+        f"""
+        <div class="dim-card gw-spotlight">
+            <div class="dim-head">
+                <span class="dim-title">{html.escape(title)}</span>
+                <span class="dim-badge {cls}">{html.escape(badge)}</span>
             </div>
-            """,
-            unsafe_allow_html=True,
-        )
+            <div class="dim-desc">{html.escape(desc)}</div>
+        </div>
+        """
+        for title, badge, desc, cls in items
+    )
+    st.markdown(f'<div class="h-dim-track">{dims_html}</div>', unsafe_allow_html=True)
 
 
 def render_seller_question_box(sdata: dict, is_online_mode: bool) -> None:
@@ -976,14 +974,84 @@ def render_scoring_guide(compact: bool = False) -> None:
     if not compact:
         st.markdown(
             """
-            <div class="guide-hero gw-spotlight">
-                <div class="guide-kicker">DUAL-CORE FRAMEWORK</div>
-                <h3>🎯 我們如何判定漂綠風險與永續表現？</h3>
-                <p>本系統採<strong>「雙核心獨立評分」</strong>：<strong>漂綠風險（🔴／🟡／🟢）</strong>純看商家有沒有誇大環保或名實不符；<strong>永續表現分級（🌿 A～🪨 D 級）</strong>則純看衣服本身對地球的友善度，讓「沒漂綠但為一般傳統或混紡衣」也能獲得客觀評估。</p>
+            <div class="h-deck-hint">
+                <span>🎯 雙核心評估總覽（從左到右展開，向右滑動瀏覽完整標準）</span>
+                <span class="h-deck-arrow">← 左右滑動或滾輪橫向瀏覽完整評分標準與三大支柱 →</span>
+            </div>
+            <div class="h-deck-track">
+                <div class="h-deck-panel gw-spotlight">
+                    <div>
+                        <div class="guide-kicker">01 / DUAL-CORE FRAMEWORK</div>
+                        <h3 class="h-panel-title">🎯 我們如何判定漂綠風險與永續表現？</h3>
+                        <p class="h-panel-lead">本系統採<strong>「雙核心獨立評分」</strong>：<strong>漂綠風險（🔴／🟡／🟢）</strong>純看商家有沒有誇大環保或名實不符；<strong>永續表現分級（🌿 A～🪨 D 級）</strong>則純看衣服本身對地球的友善度，讓「沒漂綠但為一般傳統或混紡衣」也能獲得客觀評估。</p>
+                    </div>
+                    <div class="h-panel-foot">📚 永續表現四級係參考歐盟 PEFCR v3.1、法國 Ecobalyse 核心指標、Textile Exchange PFMM 與 Made-By 纖維基準轉化，僅供消費端快速體檢參考。</div>
+                </div>
+                <div class="h-deck-panel gw-spotlight">
+                    <div>
+                        <div class="guide-kicker">02 / GREENWASH RISK</div>
+                        <h3 class="h-panel-title">① 漂綠風險評級（純評行銷誠實度）</h3>
+                        <div class="h-item risk-high">
+                            <div class="h-item-title">🔴 高風險｜高度漂綠疑慮</div>
+                            <div class="h-item-body"><strong>觸發條件：</strong>無實質環保投入或材質屬第三級不可回收混紡，卻大打環保、永續牌，或宣稱與實物存在明確造假矛盾。</div>
+                        </div>
+                        <div class="h-item risk-mid">
+                            <div class="h-item-title">🟡 中風險｜資訊模糊或行銷偏誇大</div>
+                            <div class="h-item-body"><strong>觸發條件：</strong>雖採用大廠再生／有機原料，但將上游紗線認證寫成成衣認證、缺字號、使用自繪綠標／最高級用語，或網購隱藏關鍵比例與產地。</div>
+                        </div>
+                        <div class="h-item risk-low">
+                            <div class="h-item-title">🟢 低風險｜無漂綠疑慮或宣稱相符</div>
+                            <div class="h-item-body"><strong>觸發條件：</strong>商家未拿環保當賣點且揭露誠實，或宣稱與實物及第三方認證完全相符（沒吹牛＝低漂綠風險）。</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="h-deck-panel h-deck-panel-wide gw-spotlight">
+                    <div>
+                        <div class="guide-kicker">03 / SUSTAINABILITY GRADE</div>
+                        <h3 class="h-panel-title">② 永續表現分級（純評衣物本身對地球之友善度）</h3>
+                        <div class="h-eco-2x2">
+                            <div class="h-item risk-low">
+                                <div class="h-item-title">🌿 A 級｜標竿永續</div>
+                                <div class="h-item-body">具 <strong>GOTS、IVN BEST、MADE IN GREEN、bluesign PRODUCT、C2C、EU Ecolabel 或成衣級 GRS 4.0</strong> 等全面性認證，且屬第一級單一純質，無高負擔紅旗。</div>
+                            </div>
+                            <div class="h-item risk-b">
+                                <div class="h-item-title">🌱 B 級｜日常友善</div>
+                                <div class="h-item-body">屬<strong>第一級 100% 單一純質天然纖維</strong>（純棉、亞麻、授權萊賽爾等，零微塑膠、好回收、資訊透明；台灣在地製造更佳），未具全面性認證。</div>
+                            </div>
+                            <div class="h-item risk-mid">
+                                <div class="h-item-title">🍂 C 級｜權衡待改善</div>
+                                <div class="h-item-body">無毒害紅旗之<strong>第二級同屬性混紡</strong>；或 <strong>100% 純聚酯／尼龍</strong>（含大廠再生聚酯，具微塑膠與難分解權衡）；或網購部分資訊未寫清。</div>
+                            </div>
+                            <div class="h-item risk-high">
+                                <div class="h-item-title">🪨 D 級｜高環境負擔</div>
+                                <div class="h-item-body">觸發任一紅旗：無全面認證之<strong>第三級異質混紡或含彈性纖維</strong>、<strong>PVC、壓克力纖維、無來源一般嫘縈、PFAS 含氟塗層、僅限乾洗</strong>或賣場完全黑箱。</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="h-deck-panel gw-spotlight">
+                    <div>
+                        <div class="guide-kicker">04 / THREE PILLARS</div>
+                        <h3 class="h-panel-title">🔎 三大核心查核支柱</h3>
+                        <div class="h-item risk-neutral">
+                            <div class="h-item-title">1. 認證分層與透明揭露</div>
+                            <div class="h-item-body">區分「全面性成衣認證」與「單一屬性認證（如 OEKO-TEX 100、BCI）」；網購賣場缺比例或產地時自動產生賣家提問範本。</div>
+                        </div>
+                        <div class="h-item risk-neutral">
+                            <div class="h-item-title">2. 混紡回收三級制</div>
+                            <div class="h-item-body">依纖維組成劃分：第一級單一純質閉環回收、第二級同屬性降級回收、第三級異質混紡或含 Spandex 彈性纖維回收死角。</div>
+                        </div>
+                        <div class="h-item risk-neutral">
+                            <div class="h-item-title">3. 七宗罪與延壽洗護</div>
+                            <div class="h-item-body">拆解耗水、微塑膠與高負擔紅旗，並提供單次穿著成本計算、專屬洗護延壽與台灣在地汰換指引。</div>
+                        </div>
+                    </div>
+                </div>
             </div>
             """,
             unsafe_allow_html=True,
         )
+        return
 
     st.markdown("<div class='section-mini-title'>① 漂綠風險評級（純評行銷誠實度）</div>", unsafe_allow_html=True)
     st.markdown(
@@ -1037,37 +1105,6 @@ def render_scoring_guide(compact: bool = False) -> None:
         unsafe_allow_html=True,
     )
     st.caption("📚 永續表現四級係參考歐盟 PEFCR v3.1、法國 Ecobalyse 核心指標、Textile Exchange PFMM 與 Made-By 纖維基準轉化，僅供消費端快速體檢參考。")
-
-    if not compact:
-        st.markdown("#### 🔎 三大核心查核支柱")
-        c1, c2, c3 = st.columns(3)
-        c1.markdown(
-            """
-            <div class="pillar-card gw-spotlight">
-                <div class="pillar-title">1. 認證分層與透明揭露</div>
-                <div class="pillar-text">區分「全面性成衣認證」與「單一屬性認證（如 OEKO-TEX 100、BCI）」；網購賣場缺比例或產地時自動產生賣家提問範本。</div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-        c2.markdown(
-            """
-            <div class="pillar-card gw-spotlight">
-                <div class="pillar-title">2. 混紡回收三級制</div>
-                <div class="pillar-text">依纖維組成劃分：第一級單一純質閉環回收、第二級同屬性降級回收、第三級異質混紡或含 Spandex 彈性纖維回收死角。</div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-        c3.markdown(
-            """
-            <div class="pillar-card gw-spotlight">
-                <div class="pillar-title">3. 七宗罪與延壽洗護</div>
-                <div class="pillar-text">拆解耗水、微塑膠與高負擔紅旗，並提供單次穿著成本計算、專屬洗護延壽與台灣在地汰換指引。</div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
 
 
 def render_recycling_guide() -> None:
@@ -1725,6 +1762,39 @@ components.html(
                     hovering = false;
                 }
             }, { passive: true });
+
+            // 3. 鎖定底部懸浮指令列（相容不同 Streamlit 外框結構，免捲動直達）
+            const markFixedDock = () => {
+                const anchor = doc.querySelector(".gw-dock-anchor");
+                if (!anchor) return;
+                const wrapper =
+                    anchor.closest('[data-testid="stVerticalBlockBorderWrapper"]') ||
+                    anchor.closest('[data-testid="stVerticalBlock"]');
+                if (wrapper && !wrapper.classList.contains("gw-fixed-dock")) {
+                    wrapper.classList.add("gw-fixed-dock");
+                }
+            };
+            markFixedDock();
+            const dockObs = new win.MutationObserver(() => markFixedDock());
+            if (doc.body) {
+                dockObs.observe(doc.body, { childList: true, subtree: true });
+            }
+
+            // 4. 滑鼠滾輪於橫向軌道內平滑轉為左右橫向捲動
+            doc.addEventListener("wheel", (e) => {
+                const track = e.target && e.target.closest
+                    ? e.target.closest(".h-deck-track, .h-kpi-track, .h-dim-track")
+                    : null;
+                if (!track) return;
+                if (track.scrollWidth <= track.clientWidth + 2) return;
+                if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+                const atLeft = track.scrollLeft <= 1 && e.deltaY < 0;
+                const atRight = track.scrollLeft + track.clientWidth >= track.scrollWidth - 1 && e.deltaY > 0;
+                if (!atLeft && !atRight) {
+                    track.scrollLeft += e.deltaY;
+                    e.preventDefault();
+                }
+            }, { passive: false });
         }
     } catch (e) {}
     </script>
@@ -1743,7 +1813,8 @@ st.markdown(
 header[data-testid="stHeader"]{background:transparent!important}
 [data-testid="stToolbar"]{opacity:.55}
 section[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!important}
-.block-container{padding-top:1rem!important;padding-bottom:2rem!important;max-width:1160px!important}
+.block-container{padding-top:.85rem!important;padding-bottom:2rem!important;max-width:1240px!important}
+@media (min-width:769px){.block-container{padding-bottom:215px!important}}
 
 /* 頂部浮動玻璃導覽列 */
 .top-nav-anchor{display:none}
@@ -1850,6 +1921,44 @@ section[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!i
 .eco-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem;margin-bottom:.65rem}
 @media (max-width:768px){.eco-grid{grid-template-columns:1fr}}
 
+/* 橫向滑動主舞台（從左到右展開、超出往右延伸，免垂直捲動） */
+.h-deck-hint{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:.76rem;color:#94A3B8;margin:0 0 .45rem}
+.h-deck-arrow{color:#6EE7B7;font-weight:600;letter-spacing:.2px}
+.h-deck-track{
+  display:flex;flex-direction:row;flex-wrap:nowrap;gap:14px;
+  overflow-x:auto;overflow-y:hidden;padding:4px 2px 12px;
+  scroll-snap-type:x proximity;
+}
+.h-deck-panel{
+  flex:0 0 365px;min-width:320px;scroll-snap-align:start;
+  border-radius:14px;padding:.95rem 1.05rem;
+  display:flex;flex-direction:column;justify-content:space-between;
+}
+.h-deck-panel-wide{flex:0 0 510px;min-width:440px}
+.h-panel-title{margin:0 0 .55rem;font-size:1rem;font-weight:700;color:#F8FAFC}
+.h-panel-lead{margin:0;font-size:.84rem;line-height:1.62;color:#CBD5E1}
+.h-panel-lead strong{color:#F8FAFC}
+.h-panel-foot{margin-top:.85rem;padding-top:.65rem;border-top:1px solid rgba(255,255,255,.08);font-size:.74rem;line-height:1.5;color:#8B949E}
+.h-item{
+  background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.07);
+  border-left-width:3px!important;border-radius:10px;
+  padding:.52rem .7rem;margin-bottom:.45rem;
+}
+.h-item:last-child{margin-bottom:0}
+.h-item-title{font-size:.83rem;font-weight:700;color:#F1F5F9;margin-bottom:.16rem}
+.h-item-body{font-size:.76rem;line-height:1.48;color:#94A3B8}
+.h-item-body strong{color:#E2E8F0}
+.h-eco-2x2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+.h-eco-2x2 .h-item{margin-bottom:0}
+
+.h-kpi-track{display:flex;flex-wrap:nowrap;gap:12px;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x proximity}
+.h-kpi-track .kpi-card{flex:1 0 230px;scroll-snap-align:start}
+.h-dim-track{display:flex;flex-wrap:nowrap;gap:10px;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x proximity}
+.h-dim-track .dim-card{flex:1 0 220px;scroll-snap-align:start}
+.h-deck-track::-webkit-scrollbar,.h-kpi-track::-webkit-scrollbar,.h-dim-track::-webkit-scrollbar{height:6px}
+.h-deck-track::-webkit-scrollbar-track,.h-kpi-track::-webkit-scrollbar-track,.h-dim-track::-webkit-scrollbar-track{background:rgba(255,255,255,.03);border-radius:999px}
+.h-deck-track::-webkit-scrollbar-thumb,.h-kpi-track::-webkit-scrollbar-thumb,.h-dim-track::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);border-radius:999px}
+
 /* 通用 Streamlit 元件暗黑磨砂化 */
 [data-testid="stMarkdownContainer"] h1,[data-testid="stMarkdownContainer"] h2,[data-testid="stMarkdownContainer"] h3,[data-testid="stMarkdownContainer"] h4{color:#F8FAFC!important}
 [data-testid="stMarkdownContainer"] p,[data-testid="stMarkdownContainer"] li{color:#CBD5E1}
@@ -1870,35 +1979,49 @@ section[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!i
 .stTabs [data-baseweb="tab"][aria-selected="true"]{color:#F8FAFC!important;font-weight:700}
 .stTabs [data-baseweb="tab-highlight"]{background-color:#6EE7B7!important;height:2px!important}
 
-/* Popover 與一般按鈕 */
-[data-testid="stPopover"] > button,.stDownloadButton > button,.stButton > button[kind="secondary"]{
-  background:rgba(255,255,255,.05)!important;
-  border:1px solid rgba(255,255,255,.12)!important;
-  color:#E2E8F0!important;
+/* Popover 與一般按鈕（強制高對比暗黑磨砂，避免淺色主題底色殘留造成白底淺字） */
+[data-testid="stPopover"] button,[data-testid="stPopoverButton"],.stDownloadButton button,.stButton button[kind="secondary"],[data-testid="stBaseButton-secondary"]{
+  background:rgba(20,24,35,.88)!important;
+  border:1px solid rgba(255,255,255,.18)!important;
+  color:#F1F5F9!important;
   border-radius:999px!important;
   font-size:.82rem!important;
+  box-shadow:0 2px 10px rgba(0,0,0,.35)!important;
   transition:background .18s ease,border-color .18s ease!important;
 }
-[data-testid="stPopover"] > button:hover,.stDownloadButton > button:hover,.stButton > button[kind="secondary"]:hover{
-  background:rgba(255,255,255,.1)!important;
-  border-color:rgba(255,255,255,.24)!important;
+[data-testid="stPopover"] button:hover,[data-testid="stPopoverButton"]:hover,.stDownloadButton button:hover,.stButton button[kind="secondary"]:hover,[data-testid="stBaseButton-secondary"]:hover{
+  background:rgba(36,43,60,.95)!important;
+  border-color:rgba(255,255,255,.34)!important;
 }
-[data-testid="stPopoverBody"]{background:#11151E!important;border:1px solid rgba(255,255,255,.14)!important;border-radius:14px!important}
+[data-testid="stPopover"] button p,[data-testid="stPopover"] button span,[data-testid="stPopoverButton"] p,[data-testid="stPopoverButton"] span{
+  color:#F1F5F9!important;opacity:1!important;font-weight:600!important;
+}
+[data-testid="stPopover"] button svg,[data-testid="stPopoverButton"] svg{
+  color:#CBD5E1!important;fill:#CBD5E1!important;
+}
+[data-testid="stPopoverBody"],[data-baseweb="popover"] > div,[data-testid="stDialog"] [role="dialog"]{
+  background:#11151E!important;color:#E6EDF3!important;
+  border:1px solid rgba(255,255,255,.14)!important;border-radius:14px!important;
+}
+[data-testid="stCheckbox"] label p,[data-testid="stWidgetLabel"] p{color:#E2E8F0!important}
 
-/* 底部圓潤懸浮玻璃指令列 */
+/* 底部固定圓潤懸浮玻璃指令列（不用滑滑鼠即可直達輸入與上傳） */
 .gw-dock-anchor{display:none}
-[data-testid="stVerticalBlockBorderWrapper"]:has(.gw-dock-anchor){
-  background:rgba(13,16,24,.84)!important;
+[data-testid="stVerticalBlockBorderWrapper"]:has(.gw-dock-anchor),.gw-fixed-dock{
+  background:rgba(13,16,24,.9)!important;
   backdrop-filter:blur(24px)!important;-webkit-backdrop-filter:blur(24px)!important;
-  border:1px solid rgba(255,255,255,.14)!important;
-  border-radius:24px!important;
-  padding:.75rem 1.05rem!important;
-  margin-top:1.35rem!important;
-  box-shadow:0 20px 52px rgba(0,0,0,.72),inset 0 1px 0 rgba(255,255,255,.08)!important;
+  border:1px solid rgba(255,255,255,.15)!important;
+  border-radius:22px!important;
+  padding:.55rem .9rem!important;
+  margin-top:1rem!important;
+  box-shadow:0 20px 52px rgba(0,0,0,.78),inset 0 1px 0 rgba(255,255,255,.08)!important;
 }
-@media (min-width:900px){
-  [data-testid="stVerticalBlockBorderWrapper"]:has(.gw-dock-anchor){
-    position:sticky;bottom:14px;z-index:90;
+@media (min-width:769px){
+  [data-testid="stVerticalBlockBorderWrapper"]:has(.gw-dock-anchor),.gw-fixed-dock{
+    position:fixed!important;bottom:12px!important;left:50%!important;
+    transform:translateX(-50%)!important;
+    width:min(1120px,calc(100vw - 2.4rem))!important;
+    z-index:95!important;margin-top:0!important;
   }
 }
 
@@ -1914,8 +2037,8 @@ section[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!i
   background:rgba(255,255,255,.03)!important;
   border:1px dashed rgba(255,255,255,.18)!important;
   border-radius:14px!important;
-  padding:.45rem .65rem!important;
-  min-height:76px!important;
+  padding:.38rem .6rem!important;
+  min-height:62px!important;
 }
 [data-testid="stFileUploaderDropzone"] small,[data-testid="stFileUploaderDropzone"] span{color:#94A3B8!important}
 [data-testid="stFileUploaderDropzone"] button{
@@ -2065,7 +2188,7 @@ with st.container(border=True):
         claim_text = st.text_area(
             "品牌宣傳文案或賣場規格",
             placeholder=text_placeholder,
-            height=78,
+            height=68,
             max_chars=MAX_CLAIM_CHARS,
             label_visibility="collapsed",
         )
