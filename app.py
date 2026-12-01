@@ -1587,336 +1587,388 @@ KB_FILES, KB_CHUNKS_BY_FILE, KB_WARNINGS = load_local_knowledge_bases(
 )
 
 # --- Linear 暗黑磨砂玻璃 ＋ 游標聚光邊框 ＋ 真實游標追蹤水波紋樣式與互動腳本 ---
-# 防止瀏覽器自動翻譯改寫文字節點導致 React removeChild 崩潰，同時掛載全域游標聚光與按鈕 2D 水波物理引擎
+# 防止瀏覽器自動翻譯改寫文字節點導致 React removeChild 崩潰，並將互動引擎直接注入主視窗常駐環境，避免 Streamlit 重繪銷毀 iframe 導致動畫失效
 components.html(
     """
     <script>
-    try {
-        const doc = window.parent.document;
-        const win = window.parent;
-        const root = doc.documentElement;
-        root.lang = "zh-TW";
-        root.setAttribute("translate", "no");
-        root.classList.add("notranslate");
-        if (doc.body) {
-            doc.body.setAttribute("translate", "no");
-            doc.body.classList.add("notranslate");
-        }
-        if (!doc.querySelector('meta[name="google"][content="notranslate"]')) {
-            const m = doc.createElement("meta");
-            m.name = "google";
-            m.content = "notranslate";
-            doc.head.appendChild(m);
-        }
-
-        if (!win.__gwCoreEffectsBound) {
-            win.__gwCoreEffectsBound = true;
-
-            // 1. 游標手電筒聚光邊框：只點亮滑鼠附近玻璃邊緣，無固定頂部打光
-            let spotlightRaf = null;
-            let lastMouseEvt = null;
-            doc.addEventListener("mousemove", (e) => {
-                lastMouseEvt = e;
-                if (spotlightRaf) return;
-                spotlightRaf = win.requestAnimationFrame(() => {
-                    spotlightRaf = null;
-                    if (!lastMouseEvt) return;
-                    const cx = lastMouseEvt.clientX;
-                    const cy = lastMouseEvt.clientY;
-                    const cards = doc.querySelectorAll(".gw-spotlight");
-                    for (let i = 0; i < cards.length; i++) {
-                        const r = cards[i].getBoundingClientRect();
-                        if (cx >= r.left - 240 && cx <= r.right + 240 && cy >= r.top - 240 && cy <= r.bottom + 240) {
-                            cards[i].style.setProperty("--mx", (cx - r.left).toFixed(1) + "px");
-                            cards[i].style.setProperty("--my", (cy - r.top).toFixed(1) + "px");
-                        }
-                    }
-                });
-            }, { passive: true });
-
-            // 2. 真實 2D 物理水波紋（置於 React 樹外的獨立浮層，完全跟隨游標軌跡擴散）
-            let canvas = doc.getElementById("gw-water-ripple-canvas");
-            if (!canvas) {
-                canvas = doc.createElement("canvas");
-                canvas.id = "gw-water-ripple-canvas";
-                canvas.style.cssText = "position:fixed;pointer-events:none;z-index:99999;border-radius:999px;opacity:0;transition:opacity 0.22s ease;mix-blend-mode:screen;";
-                doc.body.appendChild(canvas);
-            }
-            const ctx = canvas.getContext("2d");
-            const W = 110;
-            const H = 38;
-            canvas.width = W;
-            canvas.height = H;
-
-            let prev = new Float32Array(W * H);
-            let curr = new Float32Array(W * H);
-            const damping = 0.942;
-            let activeBtn = null;
-            let hovering = false;
-            let waveRaf = null;
-
-            const syncCanvasRect = () => {
-                if (!activeBtn || !doc.contains(activeBtn)) return false;
-                const r = activeBtn.getBoundingClientRect();
-                if (r.width <= 0 || r.height <= 0) return false;
-                canvas.style.left = r.left + "px";
-                canvas.style.top = r.top + "px";
-                canvas.style.width = r.width + "px";
-                canvas.style.height = r.height + "px";
-                return true;
-            };
-
-            const dropWave = (cx, cy, radius, strength) => {
-                const ix = Math.floor(cx);
-                const iy = Math.floor(cy);
-                for (let y = iy - radius; y <= iy + radius; y++) {
-                    if (y <= 1 || y >= H - 2) continue;
-                    for (let x = ix - radius; x <= ix + radius; x++) {
-                        if (x <= 1 || x >= W - 2) continue;
-                        const d = Math.hypot(x - cx, y - cy);
-                        if (d <= radius) {
-                            curr[y * W + x] += strength * (1 - d / radius);
-                        }
-                    }
-                }
-            };
-
-            const stepWave = () => {
-                if (activeBtn && !syncCanvasRect()) {
-                    hovering = false;
-                    activeBtn = null;
-                }
-                const img = ctx.createImageData(W, H);
-                const data = img.data;
-                let energy = 0;
-
-                for (let y = 1; y < H - 1; y++) {
-                    for (let x = 1; x < W - 1; x++) {
-                        const idx = y * W + x;
-                        const next = ((prev[idx - 1] + prev[idx + 1] + prev[idx - W] + prev[idx + W]) * 0.5 - curr[idx]) * damping;
-                        curr[idx] = next;
-                        energy += Math.abs(next);
-
-                        const dx = curr[idx + 1] - curr[idx - 1];
-                        const dy = curr[idx + W] - curr[idx - W];
-                        const caustic = Math.max(0, (dx * 0.65 + dy * 0.85) * 1.45);
-                        const alpha = Math.min(215, Math.floor(caustic * 225 + Math.abs(next) * 88));
-
-                        const p = idx * 4;
-                        data[p] = 148;
-                        data[p + 1] = 240;
-                        data[p + 2] = 216;
-                        data[p + 3] = alpha;
-                    }
-                }
-
-                const tmp = prev;
-                prev = curr;
-                curr = tmp;
-                ctx.putImageData(img, 0, 0);
-
-                if ((hovering || energy > 0.08) && activeBtn) {
-                    waveRaf = win.requestAnimationFrame(stepWave);
-                } else {
-                    ctx.clearRect(0, 0, W, H);
-                    canvas.style.opacity = "0";
-                    waveRaf = null;
-                }
-            };
-
-            const findPrimaryBtn = (target) => {
-                if (!target || !target.closest) return null;
-                return target.closest('button[kind="primary"], [data-testid="stBaseButton-primary"]');
-            };
-
-            const triggerFromEvent = (btn, e, strength) => {
-                activeBtn = btn;
-                if (!syncCanvasRect()) return;
-                const r = btn.getBoundingClientRect();
-                const cx = ((e.clientX - r.left) / Math.max(1, r.width)) * W;
-                const cy = ((e.clientY - r.top) / Math.max(1, r.height)) * H;
-                dropWave(cx, cy, 4, strength);
-                canvas.style.opacity = "1";
-                if (!waveRaf) waveRaf = win.requestAnimationFrame(stepWave);
-            };
-
-            doc.addEventListener("pointerover", (e) => {
-                const btn = findPrimaryBtn(e.target);
-                if (!btn) return;
-                hovering = true;
-                triggerFromEvent(btn, e, 1.3);
-            }, { passive: true });
-
-            doc.addEventListener("pointermove", (e) => {
-                const btn = findPrimaryBtn(e.target);
-                if (btn) {
-                    hovering = true;
-                    triggerFromEvent(btn, e, 0.72);
-                } else if (hovering) {
-                    hovering = false;
-                }
-            }, { passive: true });
-
-            doc.addEventListener("pointerout", (e) => {
-                const btn = findPrimaryBtn(e.target);
-                if (btn && (!e.relatedTarget || !btn.contains(e.relatedTarget))) {
-                    hovering = false;
-                }
-            }, { passive: true });
-        }
-
-        // 3. 鎖定底部懸浮指令列（獨立旗標避免熱重載略過）
-        if (!win.__gwDockBound) {
-            win.__gwDockBound = true;
-            const markFixedDock = () => {
-                const anchor = doc.querySelector(".gw-dock-anchor");
-                if (!anchor) return;
-                const wrapper =
-                    anchor.closest('[data-testid="stVerticalBlockBorderWrapper"]') ||
-                    anchor.closest('[data-testid="stVerticalBlock"]');
-                if (wrapper && !wrapper.classList.contains("gw-fixed-dock")) {
-                    wrapper.classList.add("gw-fixed-dock");
-                }
-            };
-            markFixedDock();
-            const dockObs = new win.MutationObserver(() => markFixedDock());
+    (function() {
+        try {
+            var doc = window.parent.document;
+            var win = window.parent;
+            var root = doc.documentElement;
+            root.lang = "zh-TW";
+            root.setAttribute("translate", "no");
+            root.classList.add("notranslate");
             if (doc.body) {
-                dockObs.observe(doc.body, { childList: true, subtree: true });
+                doc.body.setAttribute("translate", "no");
+                doc.body.classList.add("notranslate");
             }
-        }
-
-        // 4. 滑鼠滾輪於橫向軌道內平滑轉為左右橫向捲動
-        if (!win.__gwWheelBound) {
-            win.__gwWheelBound = true;
-            doc.addEventListener("wheel", (e) => {
-                const track = e.target && e.target.closest
-                    ? e.target.closest(".h-deck-track, .h-kpi-track, .h-dim-track")
-                    : null;
-                if (!track) return;
-                if (track.scrollWidth <= track.clientWidth + 2) return;
-                if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
-                const atLeft = track.scrollLeft <= 1 && e.deltaY < 0;
-                const atRight = track.scrollLeft + track.clientWidth >= track.scrollWidth - 1 && e.deltaY > 0;
-                if (!atLeft && !atRight) {
-                    track.scrollLeft += e.deltaY;
-                    e.preventDefault();
-                }
-            }, { passive: false });
-        }
-
-        // 5. 單一極簡橫向滑動條：支援箭頭順移、軌道點一下跳到位、滑塊拖拉與雙向同步
-        if (!win.__gwUniScrollBound) {
-            win.__gwUniScrollBound = true;
-            let dragState = null;
-
-            const syncUniBar = (track) => {
-                if (!track) return;
-                const tid = track.getAttribute("data-track-id");
-                if (!tid) return;
-                const bar = doc.querySelector('.h-uni-scroll[data-target-track="' + tid + '"]');
-                if (!bar) return;
-                const rail = bar.querySelector(".h-uni-rail");
-                const thumb = bar.querySelector(".h-uni-thumb");
-                if (!rail || !thumb) return;
-
-                const maxScroll = track.scrollWidth - track.clientWidth;
-                if (maxScroll <= 2) {
-                    bar.style.display = "none";
-                    return;
-                }
-                bar.style.display = "flex";
-                const railW = rail.clientWidth;
-                if (railW <= 0) return;
-                const thumbW = Math.max(48, Math.round(railW * (track.clientWidth / track.scrollWidth)));
-                const maxLeft = Math.max(0, railW - thumbW);
-                const left = Math.round((track.scrollLeft / maxScroll) * maxLeft);
-                thumb.style.width = thumbW + "px";
-                thumb.style.left = left + "px";
-            };
-
-            const bindUniTracks = () => {
-                doc.querySelectorAll(".h-deck-track[data-track-id]").forEach((track) => {
-                    if (!track.dataset.gwUniSynced) {
-                        track.dataset.gwUniSynced = "1";
-                        track.addEventListener("scroll", () => syncUniBar(track), { passive: true });
-                    }
-                    syncUniBar(track);
-                });
-            };
-            bindUniTracks();
-            win.addEventListener("resize", bindUniTracks, { passive: true });
-            const uniObs = new win.MutationObserver(() => bindUniTracks());
-            if (doc.body) {
-                uniObs.observe(doc.body, { childList: true, subtree: true });
+            if (!doc.querySelector('meta[name="google"][content="notranslate"]')) {
+                var m = doc.createElement("meta");
+                m.name = "google";
+                m.content = "notranslate";
+                doc.head.appendChild(m);
             }
 
-            doc.addEventListener("click", (e) => {
-                const arrow = e.target && e.target.closest ? e.target.closest(".h-uni-arrow") : null;
-                if (arrow) {
-                    const bar = arrow.closest(".h-uni-scroll");
-                    if (!bar) return;
-                    const tid = bar.getAttribute("data-target-track");
-                    const track = doc.querySelector('.h-deck-track[data-track-id="' + tid + '"]');
-                    if (!track) return;
-                    const dir = Number(arrow.getAttribute("data-dir") || "1");
-                    track.scrollBy({ left: dir * 380, behavior: "smooth" });
-                    return;
+            var TARGET_VERSION = 4;
+            if (win.__gwFxVersion === TARGET_VERSION) {
+                if (typeof win.__gwFxRefresh === "function") {
+                    win.__gwFxRefresh();
                 }
-                const rail = e.target && e.target.closest ? e.target.closest(".h-uni-rail") : null;
-                if (rail && !(e.target && e.target.closest && e.target.closest(".h-uni-thumb"))) {
-                    const bar = rail.closest(".h-uni-scroll");
-                    const thumb = rail.querySelector(".h-uni-thumb");
-                    if (!bar || !thumb) return;
-                    const tid = bar.getAttribute("data-target-track");
-                    const track = doc.querySelector('.h-deck-track[data-track-id="' + tid + '"]');
-                    if (!track) return;
-                    const railRect = rail.getBoundingClientRect();
-                    const thumbW = thumb.getBoundingClientRect().width || 48;
-                    const maxLeft = Math.max(1, railRect.width - thumbW);
-                    const targetLeft = Math.min(maxLeft, Math.max(0, e.clientX - railRect.left - thumbW / 2));
-                    const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
-                    track.scrollTo({ left: (targetLeft / maxLeft) * maxScroll, behavior: "smooth" });
-                }
-            });
+                return;
+            }
 
-            doc.addEventListener("pointerdown", (e) => {
-                const thumb = e.target && e.target.closest ? e.target.closest(".h-uni-thumb") : null;
-                if (!thumb) return;
-                const bar = thumb.closest(".h-uni-scroll");
-                const rail = thumb.closest(".h-uni-rail");
-                if (!bar || !rail) return;
-                const tid = bar.getAttribute("data-target-track");
-                const track = doc.querySelector('.h-deck-track[data-track-id="' + tid + '"]');
-                if (!track) return;
-                e.preventDefault();
-                thumb.classList.add("is-dragging");
-                dragState = {
-                    track,
-                    rail,
-                    thumb,
-                    startX: e.clientX,
-                    startScrollLeft: track.scrollLeft,
+            if (typeof win.__gwFxCleanup === "function") {
+                try { win.__gwFxCleanup(); } catch (e) {}
+            }
+            var oldScript = doc.getElementById("gw-parent-fx-script");
+            if (oldScript && oldScript.parentNode) {
+                oldScript.parentNode.removeChild(oldScript);
+            }
+
+            function gwParentFxBoot() {
+                "use strict";
+                var win = window;
+                var doc = document;
+                win.__gwFxVersion = 4;
+
+                var cleanups = [];
+                var on = function(target, type, fn, opts) {
+                    target.addEventListener(type, fn, opts);
+                    cleanups.push(function() {
+                        target.removeEventListener(type, fn, opts);
+                    });
                 };
-            });
 
-            win.addEventListener("pointermove", (e) => {
-                if (!dragState) return;
-                const { track, rail, thumb, startX, startScrollLeft } = dragState;
-                const maxLeft = Math.max(1, rail.clientWidth - thumb.offsetWidth);
-                const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
-                const dx = e.clientX - startX;
-                track.scrollLeft = startScrollLeft + (dx / maxLeft) * maxScroll;
-            }, { passive: true });
+                // 1. 游標手電筒聚光邊框（僅點亮滑鼠附近玻璃邊緣）
+                var spotlightRaf = null;
+                var lastMouseEvt = null;
+                on(doc, "mousemove", function(e) {
+                    lastMouseEvt = e;
+                    if (spotlightRaf) return;
+                    spotlightRaf = win.requestAnimationFrame(function() {
+                        spotlightRaf = null;
+                        if (!lastMouseEvt) return;
+                        var cx = lastMouseEvt.clientX;
+                        var cy = lastMouseEvt.clientY;
+                        var cards = doc.querySelectorAll(".gw-spotlight");
+                        for (var i = 0; i < cards.length; i++) {
+                            var r = cards[i].getBoundingClientRect();
+                            if (cx >= r.left - 240 && cx <= r.right + 240 && cy >= r.top - 240 && cy <= r.bottom + 240) {
+                                cards[i].style.setProperty("--mx", (cx - r.left).toFixed(1) + "px");
+                                cards[i].style.setProperty("--my", (cy - r.top).toFixed(1) + "px");
+                            }
+                        }
+                    });
+                }, { passive: true });
 
-            const endDrag = () => {
-                if (!dragState) return;
-                dragState.thumb.classList.remove("is-dragging");
-                dragState = null;
-            };
-            win.addEventListener("pointerup", endDrag, { passive: true });
-            win.addEventListener("pointercancel", endDrag, { passive: true });
-        }
-    } catch (e) {}
+                // 2. 真實 2D 物理水波紋（掛於 document.body 外層，完全跟隨游標軌跡擴散）
+                var canvas = doc.getElementById("gw-water-ripple-canvas");
+                if (!canvas && doc.body) {
+                    canvas = doc.createElement("canvas");
+                    canvas.id = "gw-water-ripple-canvas";
+                    canvas.style.cssText = "position:fixed;pointer-events:none;z-index:99999;border-radius:999px;opacity:0;transition:opacity 0.2s ease;mix-blend-mode:screen;";
+                    doc.body.appendChild(canvas);
+                }
+                var ctx = canvas ? canvas.getContext("2d") : null;
+                var W = 110;
+                var H = 38;
+                if (canvas) {
+                    canvas.width = W;
+                    canvas.height = H;
+                }
+
+                var prev = new Float32Array(W * H);
+                var curr = new Float32Array(W * H);
+                var damping = 0.942;
+                var activeBtn = null;
+                var hovering = false;
+                var waveRaf = null;
+
+                var syncCanvasRect = function() {
+                    if (!canvas || !activeBtn || !doc.contains(activeBtn)) return false;
+                    var r = activeBtn.getBoundingClientRect();
+                    if (r.width <= 0 || r.height <= 0) return false;
+                    canvas.style.left = r.left + "px";
+                    canvas.style.top = r.top + "px";
+                    canvas.style.width = r.width + "px";
+                    canvas.style.height = r.height + "px";
+                    return true;
+                };
+
+                var dropWave = function(cx, cy, radius, strength) {
+                    var ix = Math.floor(cx);
+                    var iy = Math.floor(cy);
+                    for (var y = iy - radius; y <= iy + radius; y++) {
+                        if (y <= 1 || y >= H - 2) continue;
+                        for (var x = ix - radius; x <= ix + radius; x++) {
+                            if (x <= 1 || x >= W - 2) continue;
+                            var d = Math.hypot(x - cx, y - cy);
+                            if (d <= radius) {
+                                curr[y * W + x] += strength * (1 - d / radius);
+                            }
+                        }
+                    }
+                };
+
+                var stepWave = function() {
+                    if (!ctx) return;
+                    if (activeBtn && !syncCanvasRect()) {
+                        hovering = false;
+                        activeBtn = null;
+                    }
+                    var img = ctx.createImageData(W, H);
+                    var data = img.data;
+                    var energy = 0;
+
+                    for (var y = 1; y < H - 1; y++) {
+                        for (var x = 1; x < W - 1; x++) {
+                            var idx = y * W + x;
+                            var next = ((prev[idx - 1] + prev[idx + 1] + prev[idx - W] + prev[idx + W]) * 0.5 - curr[idx]) * damping;
+                            curr[idx] = next;
+                            energy += Math.abs(next);
+
+                            var dx = curr[idx + 1] - curr[idx - 1];
+                            var dy = curr[idx + W] - curr[idx - W];
+                            var caustic = Math.max(0, (dx * 0.65 + dy * 0.85) * 1.55);
+                            var alpha = Math.min(225, Math.floor(caustic * 235 + Math.abs(next) * 96));
+
+                            var p = idx * 4;
+                            data[p] = 190;
+                            data[p + 1] = 252;
+                            data[p + 2] = 236;
+                            data[p + 3] = alpha;
+                        }
+                    }
+
+                    var tmp = prev;
+                    prev = curr;
+                    curr = tmp;
+                    ctx.putImageData(img, 0, 0);
+
+                    if ((hovering || energy > 0.08) && activeBtn) {
+                        waveRaf = win.requestAnimationFrame(stepWave);
+                    } else {
+                        ctx.clearRect(0, 0, W, H);
+                        canvas.style.opacity = "0";
+                        waveRaf = null;
+                    }
+                };
+
+                var findPrimaryBtn = function(target) {
+                    if (!target || !target.closest) return null;
+                    return target.closest('button[kind="primary"], [data-testid="stBaseButton-primary"], [data-testid="baseButton-primary"]');
+                };
+
+                var lastRippleTs = 0;
+                var triggerFromEvent = function(btn, e, strength) {
+                    if (!canvas || !ctx) return;
+                    activeBtn = btn;
+                    if (!syncCanvasRect()) return;
+                    var r = btn.getBoundingClientRect();
+                    var cx = ((e.clientX - r.left) / Math.max(1, r.width)) * W;
+                    var cy = ((e.clientY - r.top) / Math.max(1, r.height)) * H;
+                    dropWave(cx, cy, 4, strength);
+                    canvas.style.opacity = "1";
+                    if (!waveRaf) waveRaf = win.requestAnimationFrame(stepWave);
+                };
+
+                on(doc, "pointerover", function(e) {
+                    var btn = findPrimaryBtn(e.target);
+                    if (!btn) return;
+                    hovering = true;
+                    lastRippleTs = win.performance.now();
+                    triggerFromEvent(btn, e, 1.75);
+                }, { passive: true });
+
+                var handleBtnMove = function(e) {
+                    var btn = findPrimaryBtn(e.target);
+                    if (btn) {
+                        var now = win.performance.now();
+                        if (now - lastRippleTs < 12) return;
+                        lastRippleTs = now;
+                        hovering = true;
+                        triggerFromEvent(btn, e, 1.0);
+                    } else if (hovering) {
+                        hovering = false;
+                    }
+                };
+                on(doc, "pointermove", handleBtnMove, { passive: true });
+                on(doc, "mousemove", handleBtnMove, { passive: true });
+
+                on(doc, "pointerout", function(e) {
+                    var btn = findPrimaryBtn(e.target);
+                    if (btn && (!e.relatedTarget || !btn.contains(e.relatedTarget))) {
+                        hovering = false;
+                    }
+                }, { passive: true });
+
+                // 3. 鎖定底部懸浮指令列
+                var markFixedDock = function() {
+                    var anchor = doc.querySelector(".gw-dock-anchor");
+                    if (!anchor) return;
+                    var wrapper =
+                        anchor.closest('[data-testid="stVerticalBlockBorderWrapper"]') ||
+                        anchor.closest('[data-testid="stVerticalBlock"]');
+                    if (wrapper && !wrapper.classList.contains("gw-fixed-dock")) {
+                        wrapper.classList.add("gw-fixed-dock");
+                    }
+                };
+
+                // 4. 滑鼠滾輪於橫向軌道內平滑轉為左右橫向捲動
+                on(doc, "wheel", function(e) {
+                    var track = e.target && e.target.closest
+                        ? e.target.closest(".h-deck-track, .h-kpi-track, .h-dim-track")
+                        : null;
+                    if (!track) return;
+                    if (track.scrollWidth <= track.clientWidth + 2) return;
+                    if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+                    var atLeft = track.scrollLeft <= 1 && e.deltaY < 0;
+                    var atRight = track.scrollLeft + track.clientWidth >= track.scrollWidth - 1 && e.deltaY > 0;
+                    if (!atLeft && !atRight) {
+                        track.scrollLeft += e.deltaY;
+                        e.preventDefault();
+                    }
+                }, { passive: false });
+
+                // 5. 單一極簡橫向滑動條：箭頭順移、軌道點一下跳到位、滑塊拖拉與雙向同步
+                var dragState = null;
+                var syncUniBar = function(track) {
+                    if (!track) return;
+                    var tid = track.getAttribute("data-track-id");
+                    if (!tid) return;
+                    var bar = doc.querySelector('.h-uni-scroll[data-target-track="' + tid + '"]');
+                    if (!bar) return;
+                    var rail = bar.querySelector(".h-uni-rail");
+                    var thumb = bar.querySelector(".h-uni-thumb");
+                    if (!rail || !thumb) return;
+
+                    var maxScroll = track.scrollWidth - track.clientWidth;
+                    if (maxScroll <= 2) {
+                        bar.style.display = "none";
+                        return;
+                    }
+                    bar.style.display = "flex";
+                    var railW = rail.clientWidth;
+                    if (railW <= 0) return;
+                    var thumbW = Math.max(48, Math.round(railW * (track.clientWidth / track.scrollWidth)));
+                    var maxLeft = Math.max(0, railW - thumbW);
+                    var left = Math.round((track.scrollLeft / maxScroll) * maxLeft);
+                    thumb.style.width = thumbW + "px";
+                    thumb.style.left = left + "px";
+                };
+
+                var bindUniTracks = function() {
+                    var tracks = doc.querySelectorAll(".h-deck-track[data-track-id]");
+                    for (var i = 0; i < tracks.length; i++) {
+                        (function(track) {
+                            if (!track.dataset.gwUniSynced) {
+                                track.dataset.gwUniSynced = "1";
+                                track.addEventListener("scroll", function() { syncUniBar(track); }, { passive: true });
+                            }
+                            syncUniBar(track);
+                        })(tracks[i]);
+                    }
+                };
+
+                on(win, "resize", bindUniTracks, { passive: true });
+
+                on(doc, "click", function(e) {
+                    var arrow = e.target && e.target.closest ? e.target.closest(".h-uni-arrow") : null;
+                    if (arrow) {
+                        var bar = arrow.closest(".h-uni-scroll");
+                        if (!bar) return;
+                        var tid = bar.getAttribute("data-target-track");
+                        var track = doc.querySelector('.h-deck-track[data-track-id="' + tid + '"]');
+                        if (!track) return;
+                        var dir = Number(arrow.getAttribute("data-dir") || "1");
+                        track.scrollBy({ left: dir * 380, behavior: "smooth" });
+                        return;
+                    }
+                    var rail = e.target && e.target.closest ? e.target.closest(".h-uni-rail") : null;
+                    if (rail && !(e.target && e.target.closest && e.target.closest(".h-uni-thumb"))) {
+                        var rBar = rail.closest(".h-uni-scroll");
+                        var thumb = rail.querySelector(".h-uni-thumb");
+                        if (!rBar || !thumb) return;
+                        var rTid = rBar.getAttribute("data-target-track");
+                        var rTrack = doc.querySelector('.h-deck-track[data-track-id="' + rTid + '"]');
+                        if (!rTrack) return;
+                        var railRect = rail.getBoundingClientRect();
+                        var thumbW = thumb.getBoundingClientRect().width || 48;
+                        var maxLeft = Math.max(1, railRect.width - thumbW);
+                        var targetLeft = Math.min(maxLeft, Math.max(0, e.clientX - railRect.left - thumbW / 2));
+                        var maxScroll = Math.max(0, rTrack.scrollWidth - rTrack.clientWidth);
+                        rTrack.scrollTo({ left: (targetLeft / maxLeft) * maxScroll, behavior: "smooth" });
+                    }
+                });
+
+                on(doc, "pointerdown", function(e) {
+                    var thumb = e.target && e.target.closest ? e.target.closest(".h-uni-thumb") : null;
+                    if (!thumb) return;
+                    var bar = thumb.closest(".h-uni-scroll");
+                    var rail = thumb.closest(".h-uni-rail");
+                    if (!bar || !rail) return;
+                    var tid = bar.getAttribute("data-target-track");
+                    var track = doc.querySelector('.h-deck-track[data-track-id="' + tid + '"]');
+                    if (!track) return;
+                    e.preventDefault();
+                    thumb.classList.add("is-dragging");
+                    dragState = {
+                        track: track,
+                        rail: rail,
+                        thumb: thumb,
+                        startX: e.clientX,
+                        startScrollLeft: track.scrollLeft
+                    };
+                });
+
+                on(win, "pointermove", function(e) {
+                    if (!dragState) return;
+                    var maxLeft = Math.max(1, dragState.rail.clientWidth - dragState.thumb.offsetWidth);
+                    var maxScroll = Math.max(0, dragState.track.scrollWidth - dragState.track.clientWidth);
+                    var dx = e.clientX - dragState.startX;
+                    dragState.track.scrollLeft = dragState.startScrollLeft + (dx / maxLeft) * maxScroll;
+                }, { passive: true });
+
+                var endDrag = function() {
+                    if (!dragState) return;
+                    dragState.thumb.classList.remove("is-dragging");
+                    dragState = null;
+                };
+                on(win, "pointerup", endDrag, { passive: true });
+                on(win, "pointercancel", endDrag, { passive: true });
+
+                var refreshAll = function() {
+                    markFixedDock();
+                    bindUniTracks();
+                };
+                refreshAll();
+
+                var domObs = new win.MutationObserver(function() {
+                    refreshAll();
+                });
+                if (doc.body) {
+                    domObs.observe(doc.body, { childList: true, subtree: true });
+                }
+
+                win.__gwFxRefresh = refreshAll;
+                win.__gwFxCleanup = function() {
+                    if (spotlightRaf) win.cancelAnimationFrame(spotlightRaf);
+                    if (waveRaf) win.cancelAnimationFrame(waveRaf);
+                    domObs.disconnect();
+                    for (var i = 0; i < cleanups.length; i++) {
+                        try { cleanups[i](); } catch (err) {}
+                    }
+                    cleanups = [];
+                };
+            }
+
+            var s = doc.createElement("script");
+            s.id = "gw-parent-fx-script";
+            s.textContent = "(" + gwParentFxBoot.toString() + ")();";
+            doc.head.appendChild(s);
+        } catch (e) {}
+    })();
     </script>
     """,
     height=0,
