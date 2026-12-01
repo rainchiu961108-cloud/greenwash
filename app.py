@@ -1606,7 +1606,7 @@ components.html(
                 doc.head.appendChild(m);
             }
 
-            var TARGET_VERSION = 7;
+            var TARGET_VERSION = 8;
             if (win.__gwFxVersion === TARGET_VERSION) {
                 if (typeof win.__gwFxRefresh === "function") {
                     win.__gwFxRefresh();
@@ -1626,7 +1626,7 @@ components.html(
                 "use strict";
                 var win = window;
                 var doc = document;
-                win.__gwFxVersion = 7;
+                win.__gwFxVersion = 8;
 
                 var cleanups = [];
                 var on = function(target, type, fn, opts) {
@@ -1974,6 +1974,82 @@ components.html(
                 on(win, "pointercancel", endDrag, { passive: true });
                 on(win, "blur", endDrag, { passive: true });
 
+                // 右上角 Gemini 式動態暖黃光霧畫布（純暖黃／香檳金／暖白光暈，低解析度雙重平滑濾鏡呈現有機呼吸流動）
+                var mistRaf = 0;
+                var oldMistCanvas = doc.getElementById("gw-warm-mist-canvas");
+                if (oldMistCanvas && oldMistCanvas.parentNode) {
+                    oldMistCanvas.parentNode.removeChild(oldMistCanvas);
+                }
+                if (doc.body) {
+                    var mistCanvas = doc.createElement("canvas");
+                    mistCanvas.id = "gw-warm-mist-canvas";
+                    var MW = 320;
+                    var MH = 180;
+                    mistCanvas.width = MW;
+                    mistCanvas.height = MH;
+                    mistCanvas.style.cssText =
+                        "position:fixed;inset:0;width:100vw;height:100vh;" +
+                        "pointer-events:none;z-index:0;filter:blur(36px);" +
+                        "transform:scale(1.12);transform-origin:78% 18%;";
+                    doc.body.insertBefore(mistCanvas, doc.body.firstChild);
+                    cleanups.push(function() {
+                        if (mistCanvas && mistCanvas.parentNode) {
+                            mistCanvas.parentNode.removeChild(mistCanvas);
+                        }
+                    });
+
+                    var mCtx = mistCanvas.getContext("2d");
+                    var mistClouds = [
+                        { bx: 0.78, by: 0.14, ax1: 0.085, ax2: 0.038, ay1: 0.065, ay2: 0.032, fx1: 0.00046, fx2: 0.00079, fy1: 0.00053, fy2: 0.00091, br: 0.34, rAmp: 0.055, fr: 0.00062, ba: 0.78, aAmp: 0.16, fa: 0.00068, sxAmp: 0.14, syAmp: 0.11, fMorph: 0.00049, ph: 0.0, c0: "255,226,144", c1: "255,214,116" },
+                        { bx: 0.65, by: 0.22, ax1: 0.095, ax2: 0.042, ay1: 0.075, ay2: 0.028, fx1: 0.00039, fx2: 0.00067, fy1: 0.00044, fy2: 0.00083, br: 0.30, rAmp: 0.048, fr: 0.00055, ba: 0.66, aAmp: 0.15, fa: 0.00074, sxAmp: 0.16, syAmp: 0.12, fMorph: 0.00057, ph: 1.9, c0: "255,241,196", c1: "255,228,160" },
+                        { bx: 0.87, by: 0.26, ax1: 0.072, ax2: 0.034, ay1: 0.082, ay2: 0.035, fx1: 0.00052, fx2: 0.00088, fy1: 0.00041, fy2: 0.00072, br: 0.27, rAmp: 0.052, fr: 0.00071, ba: 0.62, aAmp: 0.17, fa: 0.00059, sxAmp: 0.13, syAmp: 0.15, fMorph: 0.00063, ph: 3.7, c0: "252,212,118", c1: "245,198,98" },
+                        { bx: 0.72, by: 0.09, ax1: 0.088, ax2: 0.031, ay1: 0.054, ay2: 0.026, fx1: 0.00043, fx2: 0.00076, fy1: 0.00058, fy2: 0.00095, br: 0.25, rAmp: 0.044, fr: 0.00064, ba: 0.68, aAmp: 0.14, fa: 0.00081, sxAmp: 0.15, syAmp: 0.10, fMorph: 0.00051, ph: 5.1, c0: "255,246,216", c1: "255,232,172" }
+                    ];
+
+                    var renderMistFrame = function(ts) {
+                        if (!mCtx) return;
+                        mCtx.clearRect(0, 0, MW, MH);
+                        for (var k = 0; k < mistClouds.length; k++) {
+                            var c = mistClouds[k];
+                            var cx = (c.bx + c.ax1 * Math.sin(ts * c.fx1 + c.ph) + c.ax2 * Math.cos(ts * c.fx2 + c.ph * 1.37)) * MW;
+                            var cy = (c.by + c.ay1 * Math.cos(ts * c.fy1 + c.ph * 0.83) + c.ay2 * Math.sin(ts * c.fy2 + c.ph * 1.71)) * MH;
+                            var rad = (c.br + c.rAmp * Math.sin(ts * c.fr + c.ph * 1.19)) * MW;
+                            var alpha = Math.max(0.18, Math.min(0.95, c.ba + c.aAmp * Math.sin(ts * c.fa + c.ph * 1.43)));
+                            var sx = 1 + c.sxAmp * Math.sin(ts * c.fMorph + c.ph);
+                            var sy = 1 + c.syAmp * Math.cos(ts * c.fMorph * 1.13 + c.ph);
+
+                            mCtx.save();
+                            mCtx.translate(cx, cy);
+                            mCtx.scale(sx, sy);
+                            var grad = mCtx.createRadialGradient(0, 0, 0, 0, 0, rad);
+                            grad.addColorStop(0.0, "rgba(" + c.c0 + "," + alpha.toFixed(3) + ")");
+                            grad.addColorStop(0.46, "rgba(" + c.c1 + "," + (alpha * 0.44).toFixed(3) + ")");
+                            grad.addColorStop(1.0, "rgba(" + c.c1 + ",0)");
+                            mCtx.fillStyle = grad;
+                            mCtx.beginPath();
+                            mCtx.arc(0, 0, rad, 0, Math.PI * 2);
+                            mCtx.fill();
+                            mCtx.restore();
+                        }
+                    };
+
+                    var reduceMotion = win.matchMedia && win.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                    renderMistFrame(0);
+                    if (!reduceMotion) {
+                        var MIST_MS = 38;
+                        var lastMistTick = 0;
+                        var tickMist = function(now) {
+                            if (!mistCanvas.parentNode) return;
+                            if (!lastMistTick || now - lastMistTick >= MIST_MS) {
+                                lastMistTick = now;
+                                renderMistFrame(now);
+                            }
+                            mistRaf = win.requestAnimationFrame(tickMist);
+                        };
+                        mistRaf = win.requestAnimationFrame(tickMist);
+                    }
+                }
+
                 var refreshAll = function() {
                     markFixedDock();
                     bindUniTracks();
@@ -1991,6 +2067,7 @@ components.html(
                 win.__gwFxCleanup = function() {
                     if (spotlightRaf) win.cancelAnimationFrame(spotlightRaf);
                     if (waveRaf) win.cancelAnimationFrame(waveRaf);
+                    if (mistRaf) win.cancelAnimationFrame(mistRaf);
                     domObs.disconnect();
                     for (var i = 0; i < cleanups.length; i++) {
                         try { cleanups[i](); } catch (err) {}
@@ -2012,37 +2089,17 @@ components.html(
 st.markdown(
     """<style>
 :root{color-scheme:light}
-@keyframes gwWarmMistA{
-  0%{transform:translate3d(0%,0%,0) scale(1);opacity:.78}
-  23%{transform:translate3d(-7%,4%,0) scale(1.07);opacity:.94}
-  47%{transform:translate3d(-3%,11%,0) scale(.96);opacity:.66}
-  71%{transform:translate3d(5%,6%,0) scale(1.1);opacity:.9}
-  100%{transform:translate3d(0%,0%,0) scale(1);opacity:.78}
-}
-@keyframes gwWarmMistB{
-  0%{transform:translate3d(0%,0%,0) scale(1);opacity:.65}
-  31%{transform:translate3d(6%,-5%,0) scale(1.09);opacity:.88}
-  58%{transform:translate3d(-6%,-3%,0) scale(.94);opacity:.58}
-  83%{transform:translate3d(-2%,7%,0) scale(1.06);opacity:.82}
-  100%{transform:translate3d(0%,0%,0) scale(1);opacity:.65}
-}
-.stApp{
+html,body{
   background:radial-gradient(640px 640px at 6% 30%,rgba(56,65,74,.14),transparent 62%),
              linear-gradient(135deg,#D8DDE2 0%,#E3DFD9 48%,#CDD3DA 100%)!important;
-  color:#222830!important;
+  background-attachment:fixed!important;
 }
-.stApp::before,.stApp::after{
-  content:"";position:fixed;inset:-22%;pointer-events:none;z-index:0;
+.stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"],section.main{
+  background:transparent!important;
+  background-color:transparent!important;
 }
-.stApp::before{
-  background:radial-gradient(680px 460px at 78% 14%,rgba(255,238,194,.72),rgba(255,230,175,.28) 44%,transparent 72%);
-  animation:gwWarmMistA 26s ease-in-out infinite;
-}
-.stApp::after{
-  background:radial-gradient(560px 400px at 62% 24%,rgba(255,244,212,.58),rgba(255,232,184,.18) 48%,transparent 75%);
-  animation:gwWarmMistB 37s ease-in-out infinite;
-}
-[data-testid="stAppViewContainer"],[data-testid="stMain"]{position:relative;z-index:1}
+.stApp{color:#222830!important}
+#root,.stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"]{position:relative;z-index:1}
 header[data-testid="stHeader"]{background:transparent!important;border-bottom:none!important;box-shadow:none!important}
 [data-testid="stDecoration"]{display:none!important}
 [data-testid="stToolbar"]{opacity:.65}
