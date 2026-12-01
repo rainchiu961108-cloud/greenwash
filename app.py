@@ -974,11 +974,7 @@ def render_scoring_guide(compact: bool = False) -> None:
     if not compact:
         st.markdown(
             """
-            <div class="h-deck-hint">
-                <span>🎯 雙核心評估總覽（從左到右展開，向右滑動瀏覽完整標準）</span>
-                <span class="h-deck-arrow">← 左右滑動或滾輪橫向瀏覽完整評分標準與三大支柱 →</span>
-            </div>
-            <div class="h-deck-track">
+            <div class="h-deck-track" data-track-id="scoring-deck">
                 <div class="h-deck-panel gw-spotlight">
                     <div>
                         <div class="guide-kicker">01 / DUAL-CORE FRAMEWORK</div>
@@ -1047,6 +1043,11 @@ def render_scoring_guide(compact: bool = False) -> None:
                         </div>
                     </div>
                 </div>
+            </div>
+            <div class="h-scroll-bar" data-target-track="scoring-deck">
+                <button type="button" class="h-scroll-btn" data-dir="-1" aria-label="向左滑動">◀</button>
+                <input type="range" class="h-scroll-range" min="0" max="1000" value="0" aria-label="橫向滑動進度條" />
+                <button type="button" class="h-scroll-btn" data-dir="1" aria-label="向右滑動">▶</button>
             </div>
             """,
             unsafe_allow_html=True,
@@ -1608,8 +1609,8 @@ components.html(
             doc.head.appendChild(m);
         }
 
-        if (!win.__gwUiEffectsBound) {
-            win.__gwUiEffectsBound = true;
+        if (!win.__gwCoreEffectsBound) {
+            win.__gwCoreEffectsBound = true;
 
             // 1. 游標手電筒聚光邊框：只點亮滑鼠附近玻璃邊緣，無固定頂部打光
             let spotlightRaf = null;
@@ -1762,8 +1763,11 @@ components.html(
                     hovering = false;
                 }
             }, { passive: true });
+        }
 
-            // 3. 鎖定底部懸浮指令列（相容不同 Streamlit 外框結構，免捲動直達）
+        // 3. 鎖定底部懸浮指令列（獨立旗標避免熱重載略過）
+        if (!win.__gwDockBound) {
+            win.__gwDockBound = true;
             const markFixedDock = () => {
                 const anchor = doc.querySelector(".gw-dock-anchor");
                 if (!anchor) return;
@@ -1779,8 +1783,11 @@ components.html(
             if (doc.body) {
                 dockObs.observe(doc.body, { childList: true, subtree: true });
             }
+        }
 
-            // 4. 滑鼠滾輪於橫向軌道內平滑轉為左右橫向捲動
+        // 4. 滑鼠滾輪於橫向軌道內平滑轉為左右橫向捲動
+        if (!win.__gwWheelBound) {
+            win.__gwWheelBound = true;
             doc.addEventListener("wheel", (e) => {
                 const track = e.target && e.target.closest
                     ? e.target.closest(".h-deck-track, .h-kpi-track, .h-dim-track")
@@ -1795,6 +1802,61 @@ components.html(
                     e.preventDefault();
                 }
             }, { passive: false });
+        }
+
+        // 5. 橫向滑動進度條與左右按鈕雙向同步
+        if (!win.__gwHSliderBound) {
+            win.__gwHSliderBound = true;
+            const syncRangeFromTrack = (track) => {
+                if (!track) return;
+                const tid = track.getAttribute("data-track-id");
+                if (!tid) return;
+                const bar = doc.querySelector('.h-scroll-bar[data-target-track="' + tid + '"]');
+                if (!bar) return;
+                const range = bar.querySelector(".h-scroll-range");
+                if (!range) return;
+                const maxScroll = Math.max(1, track.scrollWidth - track.clientWidth);
+                range.value = String(Math.round((track.scrollLeft / maxScroll) * 1000));
+            };
+            const bindTrackScroll = () => {
+                doc.querySelectorAll(".h-deck-track[data-track-id]").forEach((track) => {
+                    if (track.dataset.gwScrollSynced) return;
+                    track.dataset.gwScrollSynced = "1";
+                    track.addEventListener("scroll", () => syncRangeFromTrack(track), { passive: true });
+                    syncRangeFromTrack(track);
+                });
+            };
+            bindTrackScroll();
+            const trackObs = new win.MutationObserver(() => bindTrackScroll());
+            if (doc.body) {
+                trackObs.observe(doc.body, { childList: true, subtree: true });
+            }
+
+            doc.addEventListener("input", (e) => {
+                const range = e.target && e.target.classList && e.target.classList.contains("h-scroll-range")
+                    ? e.target
+                    : null;
+                if (!range) return;
+                const bar = range.closest(".h-scroll-bar");
+                if (!bar) return;
+                const tid = bar.getAttribute("data-target-track");
+                const track = doc.querySelector('.h-deck-track[data-track-id="' + tid + '"]');
+                if (!track) return;
+                const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
+                track.scrollLeft = (Number(range.value) / 1000) * maxScroll;
+            });
+
+            doc.addEventListener("click", (e) => {
+                const btn = e.target && e.target.closest ? e.target.closest(".h-scroll-btn") : null;
+                if (!btn) return;
+                const bar = btn.closest(".h-scroll-bar");
+                if (!bar) return;
+                const tid = bar.getAttribute("data-target-track");
+                const track = doc.querySelector('.h-deck-track[data-track-id="' + tid + '"]');
+                if (!track) return;
+                const dir = Number(btn.getAttribute("data-dir") || "1");
+                track.scrollBy({ left: dir * 380, behavior: "smooth" });
+            });
         }
     } catch (e) {}
     </script>
@@ -1922,12 +1984,12 @@ section[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!i
 @media (max-width:768px){.eco-grid{grid-template-columns:1fr}}
 
 /* 橫向滑動主舞台（從左到右展開、超出往右延伸，免垂直捲動） */
-.h-deck-hint{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:.76rem;color:#94A3B8;margin:0 0 .45rem}
-.h-deck-arrow{color:#6EE7B7;font-weight:600;letter-spacing:.2px}
 .h-deck-track{
   display:flex;flex-direction:row;flex-wrap:nowrap;gap:14px;
+  width:100%;max-width:100%;box-sizing:border-box;
   overflow-x:auto;overflow-y:hidden;padding:4px 2px 12px;
   scroll-snap-type:x proximity;
+  scrollbar-width:auto;scrollbar-color:rgba(110,231,183,.55) rgba(255,255,255,.08);
 }
 .h-deck-panel{
   flex:0 0 365px;min-width:320px;scroll-snap-align:start;
@@ -1951,13 +2013,37 @@ section[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!i
 .h-eco-2x2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
 .h-eco-2x2 .h-item{margin-bottom:0}
 
-.h-kpi-track{display:flex;flex-wrap:nowrap;gap:12px;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x proximity}
+.h-scroll-bar{
+  display:flex;align-items:center;gap:10px;margin-top:6px;padding:6px 12px;
+  border-radius:999px;background:rgba(17,20,28,.75);border:1px solid rgba(255,255,255,.1);
+}
+.h-scroll-btn{
+  width:28px;height:28px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;
+  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);
+  color:#F1F5F9;font-size:.75rem;cursor:pointer;flex-shrink:0;transition:background .15s ease,border-color .15s ease;
+}
+.h-scroll-btn:hover{background:rgba(255,255,255,.16);border-color:rgba(110,231,183,.45)}
+.h-scroll-range{
+  flex:1;-webkit-appearance:none;appearance:none;height:6px;border-radius:999px;
+  background:rgba(255,255,255,.12);accent-color:#6EE7B7;cursor:pointer;outline:none;
+}
+.h-scroll-range::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;width:28px;height:12px;border-radius:999px;
+  background:#6EE7B7;border:1px solid #0B1318;box-shadow:0 0 8px rgba(110,231,183,.45);cursor:pointer;
+}
+.h-scroll-range::-moz-range-thumb{
+  width:28px;height:12px;border-radius:999px;
+  background:#6EE7B7;border:1px solid #0B1318;box-shadow:0 0 8px rgba(110,231,183,.45);cursor:pointer;
+}
+
+.h-kpi-track{display:flex;flex-wrap:nowrap;gap:12px;width:100%;max-width:100%;box-sizing:border-box;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x proximity;scrollbar-width:auto;scrollbar-color:rgba(110,231,183,.55) rgba(255,255,255,.08)}
 .h-kpi-track .kpi-card{flex:1 0 230px;scroll-snap-align:start}
-.h-dim-track{display:flex;flex-wrap:nowrap;gap:10px;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x proximity}
+.h-dim-track{display:flex;flex-wrap:nowrap;gap:10px;width:100%;max-width:100%;box-sizing:border-box;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x proximity;scrollbar-width:auto;scrollbar-color:rgba(110,231,183,.55) rgba(255,255,255,.08)}
 .h-dim-track .dim-card{flex:1 0 220px;scroll-snap-align:start}
-.h-deck-track::-webkit-scrollbar,.h-kpi-track::-webkit-scrollbar,.h-dim-track::-webkit-scrollbar{height:6px}
-.h-deck-track::-webkit-scrollbar-track,.h-kpi-track::-webkit-scrollbar-track,.h-dim-track::-webkit-scrollbar-track{background:rgba(255,255,255,.03);border-radius:999px}
-.h-deck-track::-webkit-scrollbar-thumb,.h-kpi-track::-webkit-scrollbar-thumb,.h-dim-track::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);border-radius:999px}
+.h-deck-track::-webkit-scrollbar,.h-kpi-track::-webkit-scrollbar,.h-dim-track::-webkit-scrollbar{height:10px}
+.h-deck-track::-webkit-scrollbar-track,.h-kpi-track::-webkit-scrollbar-track,.h-dim-track::-webkit-scrollbar-track{background:rgba(255,255,255,.07);border-radius:999px}
+.h-deck-track::-webkit-scrollbar-thumb,.h-kpi-track::-webkit-scrollbar-thumb,.h-dim-track::-webkit-scrollbar-thumb{background:rgba(110,231,183,.5);border-radius:999px}
+.h-deck-track::-webkit-scrollbar-thumb:hover,.h-kpi-track::-webkit-scrollbar-thumb:hover,.h-dim-track::-webkit-scrollbar-thumb:hover{background:rgba(110,231,183,.82)}
 
 /* 通用 Streamlit 元件暗黑磨砂化 */
 [data-testid="stMarkdownContainer"] h1,[data-testid="stMarkdownContainer"] h2,[data-testid="stMarkdownContainer"] h3,[data-testid="stMarkdownContainer"] h4{color:#F8FAFC!important}
