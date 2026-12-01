@@ -1610,7 +1610,7 @@ components.html(
                 doc.head.appendChild(m);
             }
 
-            var TARGET_VERSION = 4;
+            var TARGET_VERSION = 5;
             if (win.__gwFxVersion === TARGET_VERSION) {
                 if (typeof win.__gwFxRefresh === "function") {
                     win.__gwFxRefresh();
@@ -1630,7 +1630,7 @@ components.html(
                 "use strict";
                 var win = window;
                 var doc = document;
-                win.__gwFxVersion = 4;
+                win.__gwFxVersion = 5;
 
                 var cleanups = [];
                 var on = function(target, type, fn, opts) {
@@ -1875,68 +1875,93 @@ components.html(
 
                 on(doc, "click", function(e) {
                     var arrow = e.target && e.target.closest ? e.target.closest(".h-uni-arrow") : null;
-                    if (arrow) {
-                        var bar = arrow.closest(".h-uni-scroll");
-                        if (!bar) return;
-                        var tid = bar.getAttribute("data-target-track");
-                        var track = doc.querySelector('.h-deck-track[data-track-id="' + tid + '"]');
-                        if (!track) return;
-                        var dir = Number(arrow.getAttribute("data-dir") || "1");
-                        track.scrollBy({ left: dir * 380, behavior: "smooth" });
-                        return;
-                    }
-                    var rail = e.target && e.target.closest ? e.target.closest(".h-uni-rail") : null;
-                    if (rail && !(e.target && e.target.closest && e.target.closest(".h-uni-thumb"))) {
-                        var rBar = rail.closest(".h-uni-scroll");
-                        var thumb = rail.querySelector(".h-uni-thumb");
-                        if (!rBar || !thumb) return;
-                        var rTid = rBar.getAttribute("data-target-track");
-                        var rTrack = doc.querySelector('.h-deck-track[data-track-id="' + rTid + '"]');
-                        if (!rTrack) return;
-                        var railRect = rail.getBoundingClientRect();
-                        var thumbW = thumb.getBoundingClientRect().width || 48;
-                        var maxLeft = Math.max(1, railRect.width - thumbW);
-                        var targetLeft = Math.min(maxLeft, Math.max(0, e.clientX - railRect.left - thumbW / 2));
-                        var maxScroll = Math.max(0, rTrack.scrollWidth - rTrack.clientWidth);
-                        rTrack.scrollTo({ left: (targetLeft / maxLeft) * maxScroll, behavior: "smooth" });
-                    }
-                });
-
-                on(doc, "pointerdown", function(e) {
-                    var thumb = e.target && e.target.closest ? e.target.closest(".h-uni-thumb") : null;
-                    if (!thumb) return;
-                    var bar = thumb.closest(".h-uni-scroll");
-                    var rail = thumb.closest(".h-uni-rail");
-                    if (!bar || !rail) return;
+                    if (!arrow) return;
+                    var bar = arrow.closest(".h-uni-scroll");
+                    if (!bar) return;
                     var tid = bar.getAttribute("data-target-track");
                     var track = doc.querySelector('.h-deck-track[data-track-id="' + tid + '"]');
                     if (!track) return;
+                    var dir = Number(arrow.getAttribute("data-dir") || "1");
+                    track.scrollBy({ left: dir * 380, behavior: "smooth" });
+                });
+
+                on(doc, "pointerdown", function(e) {
+                    if (e.button !== undefined && e.button !== 0) return;
+                    var rail = e.target && e.target.closest ? e.target.closest(".h-uni-rail") : null;
+                    if (!rail) return;
+                    var bar = rail.closest(".h-uni-scroll");
+                    var thumb = rail.querySelector(".h-uni-thumb");
+                    if (!bar || !thumb) return;
+                    var tid = bar.getAttribute("data-target-track");
+                    var track = doc.querySelector('.h-deck-track[data-track-id="' + tid + '"]');
+                    if (!track) return;
+
                     e.preventDefault();
+                    var railRect = rail.getBoundingClientRect();
+                    var thumbRect = thumb.getBoundingClientRect();
+                    var thumbW = Math.max(48, thumbRect.width || 48);
+                    var maxLeft = Math.max(1, railRect.width - thumbW);
+                    var maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
+
+                    var hitThumb = !!(e.target && e.target.closest && e.target.closest(".h-uni-thumb"));
+                    var grabOffset = hitThumb ? (e.clientX - thumbRect.left) : (thumbW / 2);
+
+                    track.style.scrollSnapType = "none";
                     thumb.classList.add("is-dragging");
+                    try {
+                        if (rail.setPointerCapture && e.pointerId !== undefined) {
+                            rail.setPointerCapture(e.pointerId);
+                        }
+                    } catch (err) {}
+
                     dragState = {
                         track: track,
                         rail: rail,
                         thumb: thumb,
-                        startX: e.clientX,
-                        startScrollLeft: track.scrollLeft
+                        pointerId: e.pointerId,
+                        railLeft: railRect.left,
+                        maxLeft: maxLeft,
+                        maxScroll: maxScroll,
+                        grabOffset: grabOffset
                     };
+
+                    if (!hitThumb) {
+                        var targetLeft = Math.min(maxLeft, Math.max(0, e.clientX - railRect.left - grabOffset));
+                        thumb.style.left = Math.round(targetLeft) + "px";
+                        track.scrollLeft = (targetLeft / maxLeft) * maxScroll;
+                    }
                 });
 
-                on(win, "pointermove", function(e) {
+                var moveDrag = function(e) {
                     if (!dragState) return;
-                    var maxLeft = Math.max(1, dragState.rail.clientWidth - dragState.thumb.offsetWidth);
-                    var maxScroll = Math.max(0, dragState.track.scrollWidth - dragState.track.clientWidth);
-                    var dx = e.clientX - dragState.startX;
-                    dragState.track.scrollLeft = dragState.startScrollLeft + (dx / maxLeft) * maxScroll;
-                }, { passive: true });
+                    var railRect = dragState.rail.getBoundingClientRect();
+                    var targetLeft = Math.min(
+                        dragState.maxLeft,
+                        Math.max(0, e.clientX - railRect.left - dragState.grabOffset)
+                    );
+                    dragState.thumb.style.left = Math.round(targetLeft) + "px";
+                    dragState.track.scrollLeft = (targetLeft / dragState.maxLeft) * dragState.maxScroll;
+                };
+                on(win, "pointermove", moveDrag, { passive: true });
+                on(doc, "pointermove", moveDrag, { passive: true });
+                on(win, "mousemove", moveDrag, { passive: true });
 
                 var endDrag = function() {
                     if (!dragState) return;
+                    try {
+                        if (dragState.rail.releasePointerCapture && dragState.pointerId !== undefined) {
+                            dragState.rail.releasePointerCapture(dragState.pointerId);
+                        }
+                    } catch (err) {}
                     dragState.thumb.classList.remove("is-dragging");
+                    dragState.track.style.scrollSnapType = "";
                     dragState = null;
                 };
                 on(win, "pointerup", endDrag, { passive: true });
+                on(doc, "pointerup", endDrag, { passive: true });
+                on(win, "mouseup", endDrag, { passive: true });
                 on(win, "pointercancel", endDrag, { passive: true });
+                on(win, "blur", endDrag, { passive: true });
 
                 var refreshAll = function() {
                     markFixedDock();
@@ -2125,21 +2150,24 @@ section[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!i
 .h-eco-2x2 .h-item{margin-bottom:0}
 
 .h-uni-scroll{
-  display:flex;align-items:center;gap:6px;margin-top:4px;height:18px;padding:0 4px;
+  display:flex;align-items:center;gap:6px;margin-top:4px;height:22px;padding:0 4px;
   background:rgba(17,20,28,.8);border:1px solid rgba(255,255,255,.08);border-radius:6px;user-select:none;
 }
 .h-uni-arrow{
-  width:20px;height:16px;border:none;background:transparent;color:rgba(110,231,183,.75);
+  width:22px;height:18px;border:none;outline:none!important;box-shadow:none!important;
+  background:transparent;color:rgba(110,231,183,.75);
   font-size:10px;line-height:1;display:inline-flex;align-items:center;justify-content:center;
   cursor:pointer;padding:0;border-radius:4px;transition:background .15s ease,color .15s ease;
 }
-.h-uni-arrow:hover{color:#6EE7B7;background:rgba(255,255,255,.06)}
-.h-uni-rail{position:relative;flex:1;height:100%;display:flex;align-items:center;cursor:pointer}
+.h-uni-arrow:hover{color:#6EE7B7;background:rgba(255,255,255,.08)}
+.h-uni-arrow:focus,.h-uni-arrow:focus-visible{outline:none!important;box-shadow:none!important}
+.h-uni-rail{position:relative;flex:1;height:100%;display:flex;align-items:center;cursor:pointer;touch-action:none}
 .h-uni-thumb{
-  position:absolute;left:0;height:8px;min-width:48px;border-radius:999px;
-  background:rgba(110,231,183,.58);cursor:grab;transition:background .15s ease;
+  position:absolute;left:0;top:50%;transform:translateY(-50%);
+  height:10px;min-width:48px;border-radius:999px;
+  background:rgba(110,231,183,.62);cursor:grab;transition:background .15s ease;
 }
-.h-uni-thumb:hover,.h-uni-thumb.is-dragging{background:rgba(110,231,183,.88)}
+.h-uni-thumb:hover,.h-uni-thumb.is-dragging{background:rgba(110,231,183,.9)}
 .h-uni-thumb.is-dragging{cursor:grabbing}
 
 .h-kpi-track{display:flex;flex-wrap:nowrap;gap:12px;width:100%;max-width:100%;box-sizing:border-box;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x proximity;scrollbar-width:auto;scrollbar-color:rgba(110,231,183,.55) rgba(255,255,255,.08)}
