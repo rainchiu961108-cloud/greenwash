@@ -1044,10 +1044,10 @@ def render_scoring_guide(compact: bool = False) -> None:
                     </div>
                 </div>
             </div>
-            <div class="h-scroll-bar" data-target-track="scoring-deck">
-                <button type="button" class="h-scroll-btn" data-dir="-1" aria-label="向左滑動">◀</button>
-                <input type="range" class="h-scroll-range" min="0" max="1000" value="0" aria-label="橫向滑動進度條" />
-                <button type="button" class="h-scroll-btn" data-dir="1" aria-label="向右滑動">▶</button>
+            <div class="h-uni-scroll" data-target-track="scoring-deck">
+                <button type="button" class="h-uni-arrow" data-dir="-1" aria-label="向左滑動">◀</button>
+                <div class="h-uni-rail"><div class="h-uni-thumb"></div></div>
+                <button type="button" class="h-uni-arrow" data-dir="1" aria-label="向右滑動">▶</button>
             </div>
             """,
             unsafe_allow_html=True,
@@ -1804,59 +1804,117 @@ components.html(
             }, { passive: false });
         }
 
-        // 5. 橫向滑動進度條與左右按鈕雙向同步
-        if (!win.__gwHSliderBound) {
-            win.__gwHSliderBound = true;
-            const syncRangeFromTrack = (track) => {
+        // 5. 單一極簡橫向滑動條：支援箭頭順移、軌道點一下跳到位、滑塊拖拉與雙向同步
+        if (!win.__gwUniScrollBound) {
+            win.__gwUniScrollBound = true;
+            let dragState = null;
+
+            const syncUniBar = (track) => {
                 if (!track) return;
                 const tid = track.getAttribute("data-track-id");
                 if (!tid) return;
-                const bar = doc.querySelector('.h-scroll-bar[data-target-track="' + tid + '"]');
+                const bar = doc.querySelector('.h-uni-scroll[data-target-track="' + tid + '"]');
                 if (!bar) return;
-                const range = bar.querySelector(".h-scroll-range");
-                if (!range) return;
-                const maxScroll = Math.max(1, track.scrollWidth - track.clientWidth);
-                range.value = String(Math.round((track.scrollLeft / maxScroll) * 1000));
+                const rail = bar.querySelector(".h-uni-rail");
+                const thumb = bar.querySelector(".h-uni-thumb");
+                if (!rail || !thumb) return;
+
+                const maxScroll = track.scrollWidth - track.clientWidth;
+                if (maxScroll <= 2) {
+                    bar.style.display = "none";
+                    return;
+                }
+                bar.style.display = "flex";
+                const railW = rail.clientWidth;
+                if (railW <= 0) return;
+                const thumbW = Math.max(48, Math.round(railW * (track.clientWidth / track.scrollWidth)));
+                const maxLeft = Math.max(0, railW - thumbW);
+                const left = Math.round((track.scrollLeft / maxScroll) * maxLeft);
+                thumb.style.width = thumbW + "px";
+                thumb.style.left = left + "px";
             };
-            const bindTrackScroll = () => {
+
+            const bindUniTracks = () => {
                 doc.querySelectorAll(".h-deck-track[data-track-id]").forEach((track) => {
-                    if (track.dataset.gwScrollSynced) return;
-                    track.dataset.gwScrollSynced = "1";
-                    track.addEventListener("scroll", () => syncRangeFromTrack(track), { passive: true });
-                    syncRangeFromTrack(track);
+                    if (!track.dataset.gwUniSynced) {
+                        track.dataset.gwUniSynced = "1";
+                        track.addEventListener("scroll", () => syncUniBar(track), { passive: true });
+                    }
+                    syncUniBar(track);
                 });
             };
-            bindTrackScroll();
-            const trackObs = new win.MutationObserver(() => bindTrackScroll());
+            bindUniTracks();
+            win.addEventListener("resize", bindUniTracks, { passive: true });
+            const uniObs = new win.MutationObserver(() => bindUniTracks());
             if (doc.body) {
-                trackObs.observe(doc.body, { childList: true, subtree: true });
+                uniObs.observe(doc.body, { childList: true, subtree: true });
             }
 
-            doc.addEventListener("input", (e) => {
-                const range = e.target && e.target.classList && e.target.classList.contains("h-scroll-range")
-                    ? e.target
-                    : null;
-                if (!range) return;
-                const bar = range.closest(".h-scroll-bar");
-                if (!bar) return;
-                const tid = bar.getAttribute("data-target-track");
-                const track = doc.querySelector('.h-deck-track[data-track-id="' + tid + '"]');
-                if (!track) return;
-                const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
-                track.scrollLeft = (Number(range.value) / 1000) * maxScroll;
+            doc.addEventListener("click", (e) => {
+                const arrow = e.target && e.target.closest ? e.target.closest(".h-uni-arrow") : null;
+                if (arrow) {
+                    const bar = arrow.closest(".h-uni-scroll");
+                    if (!bar) return;
+                    const tid = bar.getAttribute("data-target-track");
+                    const track = doc.querySelector('.h-deck-track[data-track-id="' + tid + '"]');
+                    if (!track) return;
+                    const dir = Number(arrow.getAttribute("data-dir") || "1");
+                    track.scrollBy({ left: dir * 380, behavior: "smooth" });
+                    return;
+                }
+                const rail = e.target && e.target.closest ? e.target.closest(".h-uni-rail") : null;
+                if (rail && !(e.target && e.target.closest && e.target.closest(".h-uni-thumb"))) {
+                    const bar = rail.closest(".h-uni-scroll");
+                    const thumb = rail.querySelector(".h-uni-thumb");
+                    if (!bar || !thumb) return;
+                    const tid = bar.getAttribute("data-target-track");
+                    const track = doc.querySelector('.h-deck-track[data-track-id="' + tid + '"]');
+                    if (!track) return;
+                    const railRect = rail.getBoundingClientRect();
+                    const thumbW = thumb.getBoundingClientRect().width || 48;
+                    const maxLeft = Math.max(1, railRect.width - thumbW);
+                    const targetLeft = Math.min(maxLeft, Math.max(0, e.clientX - railRect.left - thumbW / 2));
+                    const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
+                    track.scrollTo({ left: (targetLeft / maxLeft) * maxScroll, behavior: "smooth" });
+                }
             });
 
-            doc.addEventListener("click", (e) => {
-                const btn = e.target && e.target.closest ? e.target.closest(".h-scroll-btn") : null;
-                if (!btn) return;
-                const bar = btn.closest(".h-scroll-bar");
-                if (!bar) return;
+            doc.addEventListener("pointerdown", (e) => {
+                const thumb = e.target && e.target.closest ? e.target.closest(".h-uni-thumb") : null;
+                if (!thumb) return;
+                const bar = thumb.closest(".h-uni-scroll");
+                const rail = thumb.closest(".h-uni-rail");
+                if (!bar || !rail) return;
                 const tid = bar.getAttribute("data-target-track");
                 const track = doc.querySelector('.h-deck-track[data-track-id="' + tid + '"]');
                 if (!track) return;
-                const dir = Number(btn.getAttribute("data-dir") || "1");
-                track.scrollBy({ left: dir * 380, behavior: "smooth" });
+                e.preventDefault();
+                thumb.classList.add("is-dragging");
+                dragState = {
+                    track,
+                    rail,
+                    thumb,
+                    startX: e.clientX,
+                    startScrollLeft: track.scrollLeft,
+                };
             });
+
+            win.addEventListener("pointermove", (e) => {
+                if (!dragState) return;
+                const { track, rail, thumb, startX, startScrollLeft } = dragState;
+                const maxLeft = Math.max(1, rail.clientWidth - thumb.offsetWidth);
+                const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
+                const dx = e.clientX - startX;
+                track.scrollLeft = startScrollLeft + (dx / maxLeft) * maxScroll;
+            }, { passive: true });
+
+            const endDrag = () => {
+                if (!dragState) return;
+                dragState.thumb.classList.remove("is-dragging");
+                dragState = null;
+            };
+            win.addEventListener("pointerup", endDrag, { passive: true });
+            win.addEventListener("pointercancel", endDrag, { passive: true });
         }
     } catch (e) {}
     </script>
@@ -1876,7 +1934,7 @@ header[data-testid="stHeader"]{background:transparent!important}
 [data-testid="stToolbar"]{opacity:.55}
 section[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!important}
 .block-container{padding-top:.85rem!important;padding-bottom:2rem!important;max-width:1240px!important}
-@media (min-width:769px){.block-container{padding-bottom:215px!important}}
+@media (min-width:769px){.block-container{padding-bottom:115px!important}}
 
 /* 頂部浮動玻璃導覽列 */
 .top-nav-anchor{display:none}
@@ -1983,14 +2041,15 @@ section[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!i
 .eco-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem;margin-bottom:.65rem}
 @media (max-width:768px){.eco-grid{grid-template-columns:1fr}}
 
-/* 橫向滑動主舞台（從左到右展開、超出往右延伸，免垂直捲動） */
+/* 橫向滑動主舞台（隱藏原生重複捲軸，僅保留單一極簡翡翠綠滑動條） */
 .h-deck-track{
   display:flex;flex-direction:row;flex-wrap:nowrap;gap:14px;
   width:100%;max-width:100%;box-sizing:border-box;
-  overflow-x:auto;overflow-y:hidden;padding:4px 2px 12px;
+  overflow-x:auto;overflow-y:hidden;padding:4px 2px 6px;
   scroll-snap-type:x proximity;
-  scrollbar-width:auto;scrollbar-color:rgba(110,231,183,.55) rgba(255,255,255,.08);
+  scrollbar-width:none;-ms-overflow-style:none;
 }
+.h-deck-track::-webkit-scrollbar{display:none}
 .h-deck-panel{
   flex:0 0 365px;min-width:320px;scroll-snap-align:start;
   border-radius:14px;padding:.95rem 1.05rem;
@@ -2013,37 +2072,32 @@ section[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!i
 .h-eco-2x2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
 .h-eco-2x2 .h-item{margin-bottom:0}
 
-.h-scroll-bar{
-  display:flex;align-items:center;gap:10px;margin-top:6px;padding:6px 12px;
-  border-radius:999px;background:rgba(17,20,28,.75);border:1px solid rgba(255,255,255,.1);
+.h-uni-scroll{
+  display:flex;align-items:center;gap:6px;margin-top:4px;height:18px;padding:0 4px;
+  background:rgba(17,20,28,.8);border:1px solid rgba(255,255,255,.08);border-radius:6px;user-select:none;
 }
-.h-scroll-btn{
-  width:28px;height:28px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;
-  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);
-  color:#F1F5F9;font-size:.75rem;cursor:pointer;flex-shrink:0;transition:background .15s ease,border-color .15s ease;
+.h-uni-arrow{
+  width:20px;height:16px;border:none;background:transparent;color:rgba(110,231,183,.75);
+  font-size:10px;line-height:1;display:inline-flex;align-items:center;justify-content:center;
+  cursor:pointer;padding:0;border-radius:4px;transition:background .15s ease,color .15s ease;
 }
-.h-scroll-btn:hover{background:rgba(255,255,255,.16);border-color:rgba(110,231,183,.45)}
-.h-scroll-range{
-  flex:1;-webkit-appearance:none;appearance:none;height:6px;border-radius:999px;
-  background:rgba(255,255,255,.12);accent-color:#6EE7B7;cursor:pointer;outline:none;
+.h-uni-arrow:hover{color:#6EE7B7;background:rgba(255,255,255,.06)}
+.h-uni-rail{position:relative;flex:1;height:100%;display:flex;align-items:center;cursor:pointer}
+.h-uni-thumb{
+  position:absolute;left:0;height:8px;min-width:48px;border-radius:999px;
+  background:rgba(110,231,183,.58);cursor:grab;transition:background .15s ease;
 }
-.h-scroll-range::-webkit-slider-thumb{
-  -webkit-appearance:none;appearance:none;width:28px;height:12px;border-radius:999px;
-  background:#6EE7B7;border:1px solid #0B1318;box-shadow:0 0 8px rgba(110,231,183,.45);cursor:pointer;
-}
-.h-scroll-range::-moz-range-thumb{
-  width:28px;height:12px;border-radius:999px;
-  background:#6EE7B7;border:1px solid #0B1318;box-shadow:0 0 8px rgba(110,231,183,.45);cursor:pointer;
-}
+.h-uni-thumb:hover,.h-uni-thumb.is-dragging{background:rgba(110,231,183,.88)}
+.h-uni-thumb.is-dragging{cursor:grabbing}
 
 .h-kpi-track{display:flex;flex-wrap:nowrap;gap:12px;width:100%;max-width:100%;box-sizing:border-box;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x proximity;scrollbar-width:auto;scrollbar-color:rgba(110,231,183,.55) rgba(255,255,255,.08)}
 .h-kpi-track .kpi-card{flex:1 0 230px;scroll-snap-align:start}
 .h-dim-track{display:flex;flex-wrap:nowrap;gap:10px;width:100%;max-width:100%;box-sizing:border-box;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x proximity;scrollbar-width:auto;scrollbar-color:rgba(110,231,183,.55) rgba(255,255,255,.08)}
 .h-dim-track .dim-card{flex:1 0 220px;scroll-snap-align:start}
-.h-deck-track::-webkit-scrollbar,.h-kpi-track::-webkit-scrollbar,.h-dim-track::-webkit-scrollbar{height:10px}
-.h-deck-track::-webkit-scrollbar-track,.h-kpi-track::-webkit-scrollbar-track,.h-dim-track::-webkit-scrollbar-track{background:rgba(255,255,255,.07);border-radius:999px}
-.h-deck-track::-webkit-scrollbar-thumb,.h-kpi-track::-webkit-scrollbar-thumb,.h-dim-track::-webkit-scrollbar-thumb{background:rgba(110,231,183,.5);border-radius:999px}
-.h-deck-track::-webkit-scrollbar-thumb:hover,.h-kpi-track::-webkit-scrollbar-thumb:hover,.h-dim-track::-webkit-scrollbar-thumb:hover{background:rgba(110,231,183,.82)}
+.h-kpi-track::-webkit-scrollbar,.h-dim-track::-webkit-scrollbar{height:10px}
+.h-kpi-track::-webkit-scrollbar-track,.h-dim-track::-webkit-scrollbar-track{background:rgba(255,255,255,.07);border-radius:999px}
+.h-kpi-track::-webkit-scrollbar-thumb,.h-dim-track::-webkit-scrollbar-thumb{background:rgba(110,231,183,.5);border-radius:999px}
+.h-kpi-track::-webkit-scrollbar-thumb:hover,.h-dim-track::-webkit-scrollbar-thumb:hover{background:rgba(110,231,183,.82)}
 
 /* 通用 Streamlit 元件暗黑磨砂化 */
 [data-testid="stMarkdownContainer"] h1,[data-testid="stMarkdownContainer"] h2,[data-testid="stMarkdownContainer"] h3,[data-testid="stMarkdownContainer"] h4{color:#F8FAFC!important}
@@ -2091,40 +2145,60 @@ section[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!i
 }
 [data-testid="stCheckbox"] label p,[data-testid="stWidgetLabel"] p{color:#E2E8F0!important}
 
-/* 底部固定圓潤懸浮玻璃指令列（不用滑滑鼠即可直達輸入與上傳） */
+/* 底部固定細長圓潤懸浮玻璃膠囊指令列（免捲動直達） */
 .gw-dock-anchor{display:none}
 [data-testid="stVerticalBlockBorderWrapper"]:has(.gw-dock-anchor),.gw-fixed-dock{
   background:rgba(13,16,24,.9)!important;
   backdrop-filter:blur(24px)!important;-webkit-backdrop-filter:blur(24px)!important;
   border:1px solid rgba(255,255,255,.15)!important;
-  border-radius:22px!important;
-  padding:.55rem .9rem!important;
+  border-radius:999px!important;
+  padding:.35rem .55rem!important;
   margin-top:1rem!important;
   box-shadow:0 20px 52px rgba(0,0,0,.78),inset 0 1px 0 rgba(255,255,255,.08)!important;
 }
 @media (min-width:769px){
   [data-testid="stVerticalBlockBorderWrapper"]:has(.gw-dock-anchor),.gw-fixed-dock{
-    position:fixed!important;bottom:12px!important;left:50%!important;
+    position:fixed!important;bottom:16px!important;left:50%!important;
     transform:translateX(-50%)!important;
-    width:min(1120px,calc(100vw - 2.4rem))!important;
+    width:min(980px,calc(100vw - 2.4rem))!important;
     z-index:95!important;margin-top:0!important;
   }
 }
+.gw-fixed-dock [data-testid="stVerticalBlock"],[data-testid="stVerticalBlockBorderWrapper"]:has(.gw-dock-anchor) [data-testid="stVerticalBlock"]{gap:0!important}
+.gw-fixed-dock .stElementContainer,[data-testid="stVerticalBlockBorderWrapper"]:has(.gw-dock-anchor) .stElementContainer{margin-bottom:0!important}
 
-/* 指令列內輸入控件暗黑玻璃化 */
-[data-testid="stTextArea"] textarea,[data-testid="stNumberInput"] input{
+/* 指令列內輸入控件暗黑玻璃化（徹底修復 BaseWeb 殘留白底輸入框） */
+[data-testid="stTextInput"] [data-baseweb="input"],
+[data-testid="stTextInput"] [data-baseweb="base-input"],
+[data-testid="stTextInput"] input,
+[data-testid="stTextArea"] [data-baseweb="textarea"],
+[data-testid="stTextArea"] [data-baseweb="base-input"],
+[data-testid="stTextArea"] textarea,
+[data-testid="stNumberInput"] [data-baseweb="base-input"],
+[data-testid="stNumberInput"] input{
+  background:transparent!important;
+  background-color:transparent!important;
+  color:#F1F5F9!important;
+  -webkit-text-fill-color:#F1F5F9!important;
+  border-color:transparent!important;
+  box-shadow:none!important;
+}
+[data-testid="stNumberInput"] [data-baseweb="base-input"],
+[data-testid="stTextArea"] [data-baseweb="textarea"]{
   background:rgba(255,255,255,.04)!important;
   border:1px solid rgba(255,255,255,.12)!important;
-  color:#F1F5F9!important;
-  border-radius:14px!important;
+  border-radius:12px!important;
 }
-[data-testid="stTextArea"] textarea::placeholder{color:#64748B!important}
+.gw-fixed-dock [data-testid="stTextInput"] input{padding-left:6px!important;font-size:.9rem!important}
+[data-testid="stTextInput"] input::placeholder,[data-testid="stTextArea"] textarea::placeholder{
+  color:#8B949E!important;-webkit-text-fill-color:#8B949E!important;opacity:1!important;
+}
 [data-testid="stFileUploaderDropzone"]{
   background:rgba(255,255,255,.03)!important;
   border:1px dashed rgba(255,255,255,.18)!important;
   border-radius:14px!important;
-  padding:.38rem .6rem!important;
-  min-height:62px!important;
+  padding:.45rem .65rem!important;
+  min-height:66px!important;
 }
 [data-testid="stFileUploaderDropzone"] small,[data-testid="stFileUploaderDropzone"] span{color:#94A3B8!important}
 [data-testid="stFileUploaderDropzone"] button{
@@ -2232,74 +2306,81 @@ with nav_info:
 # --- 上方主舞台佔位區（報告結果／雙核心評分說明置於視覺主角位置） ---
 stage_container = st.container()
 
-# --- 底部圓潤懸浮玻璃指令列（輸入與即時水波紋送檢按鈕） ---
+# --- 底部 Gemini 風格細長懸浮玻璃膠囊指令列（＋ 合併上傳／拍照、情境膠囊、單行文案與水波紋主按鈕） ---
+cur_mode_val = st.session_state.get("gw_input_mode", "🏷️ 現場／已有衣服（拍水洗標）")
+is_online_preview = str(cur_mode_val).startswith("🛒")
+n_uploaded = len(st.session_state.get("unified_uploader") or [])
+plus_label = f"＋ {n_uploaded}" if n_uploaded else "＋"
+mode_label = "🛒 網購" if is_online_preview else "🏷️ 現場"
+
 with st.container(border=True):
     st.markdown('<span class="gw-dock-anchor"></span>', unsafe_allow_html=True)
-    dock_top_l, dock_top_r = st.columns([2.3, 1.0], vertical_alignment="center")
-    with dock_top_l:
-        input_mode = st.radio(
-            "選擇檢驗情境",
-            ("🏷️ 現場／已有衣服（拍水洗標）", "🛒 網購下單前（免水洗標）"),
-            horizontal=True,
-            label_visibility="collapsed",
-        )
-        is_online_mode = input_mode.startswith("🛒")
-    with dock_top_r:
-        if is_online_mode:
-            enable_camera = False
-            st.caption("✅ 截圖規格／認證 ｜ ❌ 免截穿搭評價")
-        else:
-            enable_camera = st.toggle("📷 相機現場拍攝", value=False)
+    dock_plus, dock_mode, dock_text, dock_cta = st.columns([0.46, 0.78, 2.86, 0.9], vertical_alignment="center")
 
-    dock_upload, dock_text, dock_cta = st.columns([1.2, 1.85, 0.95], vertical_alignment="bottom")
-    with dock_upload:
-        uploader_label = (
-            f"上傳賣場規格或宣稱截圖（最多 {MAX_IMAGES} 張）"
-            if is_online_mode
-            else f"上傳水洗標／吊牌或商品頁（最多 {MAX_IMAGES} 張）"
-        )
-        uploaded_files = st.file_uploader(
-            uploader_label,
-            type=["jpg", "jpeg", "png", "webp"],
-            accept_multiple_files=True,
-            key="unified_uploader",
-            label_visibility="collapsed",
-        )
+    with dock_mode:
+        with st.popover(mode_label, use_container_width=True):
+            st.markdown("##### 🎛️ 切換檢驗情境")
+            input_mode = st.radio(
+                "選擇檢驗情境",
+                ("🏷️ 現場／已有衣服（拍水洗標）", "🛒 網購下單前（免水洗標）"),
+                key="gw_input_mode",
+                label_visibility="collapsed",
+            )
+            is_online_mode = input_mode.startswith("🛒")
+            if is_online_mode:
+                st.caption("✅ 請截：成分比例／產地、認證標章、環保宣稱圖 ｜ ❌ 免截：穿搭照、尺寸表、評價")
+
+    with dock_plus:
+        with st.popover(plus_label, use_container_width=True):
+            st.markdown("##### 📎 新增衣物照片")
+            uploader_label = (
+                f"上傳賣場規格或宣稱截圖（最多 {MAX_IMAGES} 張）"
+                if is_online_mode
+                else f"上傳水洗標／吊牌或商品頁（最多 {MAX_IMAGES} 張）"
+            )
+            uploaded_files = st.file_uploader(
+                uploader_label,
+                type=["jpg", "jpeg", "png", "webp"],
+                accept_multiple_files=True,
+                key="unified_uploader",
+            )
+            st.divider()
+            enable_camera = st.toggle("📷 現場相機拍攝（適合手機逛街實測）", value=False)
+            camera_photo = st.camera_input("對準衣物水洗標或吊牌拍照") if enable_camera else None
+
+            raw_inputs = list(uploaded_files or [])
+            if camera_photo is not None:
+                raw_inputs.append(camera_photo)
+            if len(raw_inputs) > MAX_IMAGES:
+                st.warning(f"⚠️ 單次分析上限為 {MAX_IMAGES} 張圖片，已自動採用前 {MAX_IMAGES} 張。")
+                raw_inputs = raw_inputs[:MAX_IMAGES]
+
+            processed_images: list[bytes] = []
+            if raw_inputs:
+                thumb_cols = st.columns(min(3, len(raw_inputs)))
+                for i, file in enumerate(raw_inputs):
+                    img_bytes = compress_image(file.getvalue())
+                    processed_images.append(img_bytes)
+                    with thumb_cols[i % len(thumb_cols)]:
+                        st.image(img_bytes, caption=f"圖 {i + 1} ({len(img_bytes) // 1024}KB)")
+
+            st.caption("💡 圖片僅於記憶體即時判讀，絕不儲存於硬碟；網購無水洗標或未附國際認證時，系統仍會公正體檢並附上賣家提問範本。")
+
     with dock_text:
         text_placeholder = (
-            "貼上賣場成分說明、產地或環保宣傳（就算商家沒寫比例也能貼上，AI 會抓缺漏並生成賣家提問）..."
+            "貼上賣場成分說明、產地或環保宣傳（可點左側 ＋ 上傳截圖）..."
             if is_online_mode
-            else "選填品牌宣傳文案或環保宣言（未填寫則自動進行水洗標單獨體檢）..."
+            else "選填品牌宣傳文案或環保宣言（可點左側 ＋ 上傳水洗標或現場拍照）..."
         )
-        claim_text = st.text_area(
+        claim_text = st.text_input(
             "品牌宣傳文案或賣場規格",
             placeholder=text_placeholder,
-            height=68,
             max_chars=MAX_CLAIM_CHARS,
             label_visibility="collapsed",
         )
+
     with dock_cta:
-        run_real_ai = st.button("🔍 開始 AI 永續快篩", type="primary", use_container_width=True)
-
-    camera_photo = st.camera_input("對準衣物水洗標或吊牌拍照") if enable_camera else None
-
-    raw_inputs = list(uploaded_files or [])
-    if camera_photo is not None:
-        raw_inputs.append(camera_photo)
-    if len(raw_inputs) > MAX_IMAGES:
-        st.warning(f"⚠️ 單次分析上限為 {MAX_IMAGES} 張圖片，已自動採用前 {MAX_IMAGES} 張。")
-        raw_inputs = raw_inputs[:MAX_IMAGES]
-
-    processed_images: list[bytes] = []
-    if raw_inputs:
-        thumb_cols = st.columns(min(6, len(raw_inputs)))
-        for i, file in enumerate(raw_inputs):
-            img_bytes = compress_image(file.getvalue())
-            processed_images.append(img_bytes)
-            with thumb_cols[i % len(thumb_cols)]:
-                st.image(img_bytes, caption=f"圖 {i + 1} ({len(img_bytes) // 1024}KB)")
-
-    st.caption("💡 圖片僅於記憶體即時判讀，絕不儲存於硬碟；網購無水洗標或未附國際認證時，系統仍會公正體檢並附上賣家提問範本。")
+        run_real_ai = st.button("🔍 開始分析", type="primary", use_container_width=True)
 
 with stage_container:
     if run_real_ai:
