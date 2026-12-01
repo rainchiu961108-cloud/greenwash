@@ -1577,6 +1577,8 @@ API_KEYS = load_api_keys(env_mtime)
 invalid_key_indices: set[int] = st.session_state.setdefault("invalid_key_indices", set())
 scan_history: list[dict] = st.session_state.setdefault("scan_history", [])
 st.session_state.setdefault("current_report", None)
+st.session_state.setdefault("active_page", "home")
+st.session_state.setdefault("use_kb_toggle", True)
 
 KB_FILES, KB_CHUNKS_BY_FILE, KB_WARNINGS = load_local_knowledge_bases(
     KB_FOLDER, get_kb_signature(KB_FOLDER)
@@ -1606,7 +1608,7 @@ components.html(
                 doc.head.appendChild(m);
             }
 
-            var TARGET_VERSION = 8;
+            var TARGET_VERSION = 9;
             if (win.__gwFxVersion === TARGET_VERSION) {
                 if (typeof win.__gwFxRefresh === "function") {
                     win.__gwFxRefresh();
@@ -1626,7 +1628,7 @@ components.html(
                 "use strict";
                 var win = window;
                 var doc = document;
-                win.__gwFxVersion = 8;
+                win.__gwFxVersion = 9;
 
                 var cleanups = [];
                 var on = function(target, type, fn, opts) {
@@ -2050,9 +2052,35 @@ components.html(
                     }
                 }
 
+                // 換頁自動捲回頂端 ＋ 永續專題目錄平滑捲動定位
+                var lastAboutPage = !!doc.querySelector(".about-page-anchor");
+                var resetPageScroll = function() {
+                    try {
+                        win.scrollTo({ top: 0, behavior: "auto" });
+                        var viewEl = doc.querySelector('[data-testid="stAppViewContainer"]');
+                        if (viewEl) viewEl.scrollTop = 0;
+                        var mainEl = doc.querySelector('[data-testid="stMain"]');
+                        if (mainEl) mainEl.scrollTop = 0;
+                    } catch (err) {}
+                };
+                on(doc, "click", function(e) {
+                    var link = e.target && e.target.closest ? e.target.closest(".about-toc-link[data-scroll-target]") : null;
+                    if (!link) return;
+                    var tid = link.getAttribute("data-scroll-target");
+                    var targetEl = tid ? doc.getElementById(tid) : null;
+                    if (!targetEl) return;
+                    e.preventDefault();
+                    targetEl.scrollIntoView({ behavior: "smooth", block: "start" });
+                });
+
                 var refreshAll = function() {
                     markFixedDock();
                     bindUniTracks();
+                    var curAboutPage = !!doc.querySelector(".about-page-anchor");
+                    if (curAboutPage !== lastAboutPage) {
+                        lastAboutPage = curAboutPage;
+                        win.requestAnimationFrame(resetPageScroll);
+                    }
                 };
                 refreshAll();
 
@@ -2132,27 +2160,38 @@ section[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!i
 .brand-title{margin:0;font-size:1.22rem;font-weight:700;letter-spacing:.2px;color:#FFFFFF;line-height:1.25}
 .brand-sub{font-size:.82rem;color:#E2E8F0;margin-left:.2rem;line-height:1.25}
 
-/* 深炭導覽列內的 Popover 按鈕（高對比微霧炭灰膠囊） */
+/* 深炭導覽列內的 Popover 與頁面跳轉／返回按鈕（統一高對比微霧炭灰膠囊） */
 [data-testid="stHorizontalBlock"]:has(.top-nav-anchor) [data-testid="stPopover"] button,
-[data-testid="stHorizontalBlock"]:has(.top-nav-anchor) [data-testid="stPopoverButton"]{
+[data-testid="stHorizontalBlock"]:has(.top-nav-anchor) [data-testid="stPopoverButton"],
+[data-testid="stHorizontalBlock"]:has(.top-nav-anchor) .stButton button,
+[data-testid="stHorizontalBlock"]:has(.top-nav-anchor) [data-testid="stBaseButton-secondary"]{
   background:rgba(255,255,255,.10)!important;
   border:1px solid rgba(255,255,255,.18)!important;
   color:#F8FAFC!important;
   box-shadow:none!important;
+  border-radius:999px!important;
 }
 [data-testid="stHorizontalBlock"]:has(.top-nav-anchor) [data-testid="stPopover"] button:hover,
-[data-testid="stHorizontalBlock"]:has(.top-nav-anchor) [data-testid="stPopoverButton"]:hover{
+[data-testid="stHorizontalBlock"]:has(.top-nav-anchor) [data-testid="stPopoverButton"]:hover,
+[data-testid="stHorizontalBlock"]:has(.top-nav-anchor) .stButton button:hover,
+[data-testid="stHorizontalBlock"]:has(.top-nav-anchor) [data-testid="stBaseButton-secondary"]:hover{
   background:rgba(255,255,255,.18)!important;
   border-color:rgba(255,236,194,.42)!important;
 }
 [data-testid="stHorizontalBlock"]:has(.top-nav-anchor) [data-testid="stPopover"] button p,
 [data-testid="stHorizontalBlock"]:has(.top-nav-anchor) [data-testid="stPopover"] button span,
 [data-testid="stHorizontalBlock"]:has(.top-nav-anchor) [data-testid="stPopoverButton"] p,
-[data-testid="stHorizontalBlock"]:has(.top-nav-anchor) [data-testid="stPopoverButton"] span{
-  color:#F8FAFC!important;
+[data-testid="stHorizontalBlock"]:has(.top-nav-anchor) [data-testid="stPopoverButton"] span,
+[data-testid="stHorizontalBlock"]:has(.top-nav-anchor) .stButton button p,
+[data-testid="stHorizontalBlock"]:has(.top-nav-anchor) .stButton button span,
+[data-testid="stHorizontalBlock"]:has(.top-nav-anchor) [data-testid="stBaseButton-secondary"] p,
+[data-testid="stHorizontalBlock"]:has(.top-nav-anchor) [data-testid="stBaseButton-secondary"] span{
+  color:#F8FAFC!important;opacity:1!important;font-weight:600!important;
 }
 [data-testid="stHorizontalBlock"]:has(.top-nav-anchor) [data-testid="stPopover"] button svg,
-[data-testid="stHorizontalBlock"]:has(.top-nav-anchor) [data-testid="stPopoverButton"] svg{
+[data-testid="stHorizontalBlock"]:has(.top-nav-anchor) [data-testid="stPopoverButton"] svg,
+[data-testid="stHorizontalBlock"]:has(.top-nav-anchor) .stButton button svg,
+[data-testid="stHorizontalBlock"]:has(.top-nav-anchor) [data-testid="stBaseButton-secondary"] svg{
   color:#E5E7EB!important;fill:#E5E7EB!important;
 }
 
@@ -2491,175 +2530,510 @@ section[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!i
   object-fit:contain!important;border-radius:10px;
   border:1px solid rgba(42,49,56,.14);padding:3px;background:rgba(255,253,249,.78)
 }
+
+/* 永續專題與簡介獨立頁（垂直閱讀、冷暖建築灰交錯 ＋ 右側固定精選側欄） */
+.about-page-anchor{display:none}
+.block-container:has(.about-page-anchor){padding-bottom:3.5rem!important}
+.about-hero{
+  border-radius:18px;padding:1.7rem 1.85rem;margin-bottom:1.15rem;
+  background:rgba(244,244,242,.86)!important;
+}
+.about-kicker{
+  font-size:.78rem;font-weight:700;letter-spacing:1.6px;color:#4B6360;
+  margin-bottom:.42rem;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+.about-hero-title{margin:0 0 .6rem;font-size:1.72rem;font-weight:800;line-height:1.32;color:#1F262E}
+.about-hero-lead{margin:0 0 1.05rem;font-size:1.02rem;line-height:1.78;color:#37404A}
+.about-hero-lead strong{color:#1F262E}
+.about-pill-row{display:flex;flex-wrap:wrap;gap:8px}
+.about-toc-link{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:6px 13px;border-radius:999px;font-size:.82rem;font-weight:600;
+  color:#2C3B3A!important;text-decoration:none!important;
+  background:rgba(224,227,229,.78);border:1px solid rgba(42,49,56,.13);
+  transition:background .18s ease,border-color .18s ease,transform .15s ease;
+  cursor:pointer;
+}
+.about-toc-link:hover{
+  background:rgba(218,229,224,.95);border-color:rgba(74,111,104,.45);transform:translateY(-1px);
+}
+.about-sec{
+  border-radius:16px;padding:1.5rem 1.65rem;margin-bottom:1.15rem;
+  scroll-margin-top:86px;
+}
+.about-sec-warm{background:rgba(236,232,225,.85)!important}
+.about-sec-kicker{
+  font-size:.76rem;font-weight:700;letter-spacing:1.4px;color:#5A646E;
+  margin-bottom:.3rem;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+.about-sec-title{margin:0 0 .68rem;font-size:1.38rem;font-weight:700;color:#1F262E;line-height:1.35}
+.about-p{margin:0 0 .85rem;font-size:.98rem;line-height:1.82;color:#37404A}
+.about-p:last-child{margin-bottom:0}
+.about-p strong{color:#1F262E}
+.about-stat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem;margin:.85rem 0 1rem}
+@media (max-width:768px){.about-stat-grid{grid-template-columns:1fr}}
+.about-stat-card{
+  background:rgba(255,253,249,.62);border:1px solid rgba(42,49,56,.10);
+  border-top:3px solid rgba(74,111,104,.55);border-radius:12px;padding:.95rem 1.05rem;
+}
+.about-stat-num{font-size:1.68rem;font-weight:800;color:#274E45;line-height:1.2;margin-bottom:.25rem}
+.about-stat-label{font-size:.94rem;font-weight:700;color:#1F262E;margin-bottom:.28rem}
+.about-stat-desc{font-size:.85rem;line-height:1.58;color:#3E4752;margin-bottom:.38rem}
+.about-stat-src{font-size:.74rem;color:#626C76}
+.about-issue-list{display:flex;flex-direction:column;gap:.75rem;margin-top:.85rem}
+.about-issue-card{
+  background:rgba(255,253,249,.64);border:1px solid rgba(42,49,56,.10);
+  border-left-width:3.5px!important;border-radius:12px;padding:.95rem 1.1rem;
+}
+.about-issue-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:.35rem}
+.about-issue-title{font-size:1rem;font-weight:700;color:#1F262E}
+.about-org-tag{
+  font-size:.73rem;font-weight:700;padding:2px 9px;border-radius:999px;
+  background:rgba(74,111,104,.12);color:#2C524B;border:1px solid rgba(74,111,104,.24);
+}
+.about-issue-body{font-size:.89rem;line-height:1.68;color:#3E4752}
+.about-issue-body strong{color:#1F262E}
+.about-tier-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem;margin:.85rem 0 1rem}
+@media (max-width:900px){.about-tier-grid{grid-template-columns:1fr}}
+.about-tier-card{
+  background:rgba(255,253,249,.62);border:1px solid rgba(42,49,56,.10);
+  border-left-width:3.5px!important;border-radius:12px;padding:.9rem 1rem;
+}
+.about-tier-title{font-size:.95rem;font-weight:700;color:#1F262E;margin-bottom:.3rem}
+.about-tier-body{font-size:.84rem;line-height:1.6;color:#3E4752}
+.about-tw-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem;margin-top:.7rem}
+@media (max-width:768px){.about-tw-grid{grid-template-columns:1fr}}
+.about-tw-box{
+  background:rgba(255,253,249,.62);border:1px solid rgba(42,49,56,.10);
+  border-radius:12px;padding:.9rem 1.05rem;
+}
+.about-tw-box.is-ok{border-top:3px solid rgba(52,118,96,.68)}
+.about-tw-box.is-no{border-top:3px solid rgba(196,68,68,.68)}
+.about-tw-title{font-size:.92rem;font-weight:700;color:#1F262E;margin-bottom:.32rem}
+.about-tw-body{font-size:.84rem;line-height:1.62;color:#3E4752}
+.about-side-sticky{display:flex;flex-direction:column;gap:.95rem}
+@media (min-width:992px){.about-side-sticky{position:sticky;top:1.15rem}}
+.about-side-card{border-radius:15px;padding:1.1rem 1.15rem;margin-bottom:.85rem}
+.about-side-title{font-size:.96rem;font-weight:700;color:#1F262E;margin:0 0 .62rem}
+.about-side-toc{display:flex;flex-direction:column;gap:6px}
+.about-side-toc .about-toc-link{width:100%;justify-content:flex-start;box-sizing:border-box;border-radius:10px;padding:7px 11px}
+.about-check-list{margin:0;padding-left:1.15rem;font-size:.85rem;line-height:1.68;color:#3E4752}
+.about-check-list li{margin-bottom:.42rem}
+.about-check-list li strong{color:#1F262E}
 </style>""",
     unsafe_allow_html=True,
 )
 
-# --- 頂部懸浮玻璃導覽列（整合工具簡介、知識庫開關與檢驗紀錄，釋放全寬主舞台） ---
-nav_brand, nav_kb, nav_hist, nav_info = st.columns([2.5, 0.85, 0.9, 0.65], vertical_alignment="center")
-with nav_brand:
-    st.markdown(
-        """
-        <span class="top-nav-anchor"></span>
-        <div class="top-brand">
-            <span class="brand-badge">🌿</span>
-            <span class="brand-title">服飾永續與漂綠檢驗助手</span>
-            <span class="brand-sub">核對成分認證 · 解析混紡回收 · 漂綠七宗罪查核</span>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
 
-with nav_kb:
-    with st.popover("📚 知識庫", use_container_width=True):
-        st.subheader("📚 永續規範知識庫")
-        use_kb = st.toggle(
-            "開啟知識庫",
-            value=True,
-            help="開啟後會參考本地服飾永續規範文件進行審查；關閉則僅依 AI 內建知識判讀",
-        )
-        if use_kb:
-            if KB_FILES:
-                st.caption(f"目前狀態：已開啟（共載入 **{len(KB_FILES)}** 份規範文件）")
-                st.caption("  \n".join(f"• `{f}`" for f in KB_FILES))
-            else:
-                st.warning("⚠️ 尚未在 `kb_docs` 資料夾偵測到 `.docx` 檔案")
-        else:
-            st.caption("目前狀態：已關閉（本次將僅依 AI 內建知識判讀）")
-        for warn in KB_WARNINGS:
-            st.warning(warn)
+def _flat_html(raw: str) -> str:
+    """壓平多行 HTML，避免縮排被 Streamlit Markdown 誤判為程式碼區塊。"""
+    return "".join(line.strip() for line in raw.splitlines())
 
-with nav_hist:
-    with st.popover(f"🕘 紀錄 ({len(scan_history)})", use_container_width=True):
-        st.subheader("🕘 本次檢驗紀錄")
-        if scan_history:
-            for rec in scan_history:
-                if st.button(f"{rec['label']}（{rec['time']}）", key=f"hist_{rec['id']}", use_container_width=True):
-                    st.session_state["current_report"] = rec
-                    st.rerun()
-        else:
-            st.caption("尚無檢驗紀錄；送出分析後會自動保留最近 5 筆結果。")
 
-with nav_info:
-    with st.popover("ℹ️ 簡介", use_container_width=True):
-        st.subheader("🌿 工具簡介")
+def render_about_page() -> None:
+    """渲染全頁式垂直閱讀的「永續專題與簡介」頁面，保留背景光霧並提供左上角返回首頁按鈕。"""
+    nav_back, nav_title = st.columns([0.85, 3.65], vertical_alignment="center")
+    with nav_back:
+        if st.button("← 返回首頁", key="nav_back_home", use_container_width=True):
+            st.session_state["active_page"] = "home"
+            st.rerun()
+    with nav_title:
         st.markdown(
-            "協助消費者快速比對服飾的**品牌環保宣稱**與**實際材質成分**，涵蓋完整永續體檢：\n"
-            "- **雙核心評分**：漂綠風險 3 檔 × 永續表現 A～D 4 級\n"
-            "- **網購免水洗標快篩**：沒標籤也能查缺漏並生成賣家提問\n"
-            "- **混紡回收與環境足跡**：解析三級回收、耗水與微塑膠風險\n"
-            "- **延壽洗護與在地汰換**：單次穿著成本計算與台灣循環去處"
+            _flat_html(
+                """
+                <span class="top-nav-anchor"></span>
+                <span class="about-page-anchor"></span>
+                <div class="top-brand">
+                    <span class="brand-badge">🌿</span>
+                    <span class="brand-title">服飾永續與漂綠檢驗助手</span>
+                    <span class="brand-sub">永續專題 ｜ 為何檢驗服飾與防範漂綠</span>
+                </div>
+                """
+            ),
+            unsafe_allow_html=True,
         )
 
-# --- 上方主舞台佔位區（報告結果／雙核心評分說明置於視覺主角位置） ---
-stage_container = st.container()
+    main_col, side_col = st.columns([2.55, 1.0], gap="large")
 
-# --- 底部 Gemini 風格細長懸浮玻璃膠囊指令列（＋ 合併上傳／拍照、情境膠囊、單行文案與水波紋主按鈕） ---
-cur_mode_val = st.session_state.get("gw_input_mode", "🏷️ 現場／已有衣服（拍水洗標）")
-is_online_preview = str(cur_mode_val).startswith("🛒")
-n_uploaded = len(st.session_state.get("unified_uploader") or [])
-plus_label = f"＋ {n_uploaded}" if n_uploaded else "＋"
-mode_label = "🛒 網購" if is_online_preview else "🏷️ 現場"
+    with main_col:
+        st.markdown(
+            _flat_html(
+                """
+                <section class="about-hero gw-spotlight">
+                    <div class="about-kicker">ABOUT &amp; SUSTAINABILITY MANIFESTO</div>
+                    <h1 class="about-hero-title">穿在身上的地球帳單：為什麼需要服飾永續與漂綠檢驗？</h1>
+                    <p class="about-hero-lead">
+                        一件標榜「天然環保、綠色循環」的衣服，吊牌背後的真實纖維與工廠製程，往往與想像截然不同。
+                        我們建立這個檢驗助手，希望將國際紡織規範與供應鏈查核規則化繁為簡，讓每一位消費者在下單前與看水洗標時，都能<strong>用幾秒鐘辨識真實成分、拆解漂綠話術，把每一次消費投票給真正對地球友善的衣物</strong>。
+                    </p>
+                    <div class="about-pill-row">
+                        <a class="about-toc-link" href="#sec-shopping" data-scroll-target="sec-shopping">01 隨意購物的地球代價</a>
+                        <a class="about-toc-link" href="#sec-supply-chain" data-scroll-target="sec-supply-chain">02 供應鏈與漂綠警訊</a>
+                        <a class="about-toc-link" href="#sec-tw-facts" data-scroll-target="sec-tw-facts">03 舊衣回收與台灣現況</a>
+                        <a class="about-toc-link" href="#sec-mission" data-scroll-target="sec-mission">04 我們的檢驗初心</a>
+                    </div>
+                </section>
+                """
+            ),
+            unsafe_allow_html=True,
+        )
 
-with st.container(border=True):
-    st.markdown('<span class="gw-dock-anchor"></span>', unsafe_allow_html=True)
-    dock_plus, dock_mode, dock_text, dock_cta = st.columns([0.46, 0.78, 2.86, 0.9], vertical_alignment="center")
+        st.markdown(
+            _flat_html(
+                """
+                <section id="sec-shopping" class="about-sec gw-spotlight">
+                    <div class="about-sec-kicker">01 / GLOBAL FOOTPRINT OF IMPULSE BUYING</div>
+                    <h2 class="about-sec-title">日常隨意購物，正在如何消耗地球？</h2>
+                    <p class="about-p">
+                        快時尚與低價折扣讓「買一件只穿幾次就丟」成為日常習慣，但衣物從棉花種植、石化抽絲、化學染整到跨越洲際海空運，每一環都在向土壤、水源與海洋預支代價。依據國際循環經濟權威機構 <strong>Ellen MacArthur Foundation</strong> 與紡織生命週期基準統計：
+                    </p>
+                    <div class="about-stat-grid">
+                        <div class="about-stat-card">
+                            <div class="about-stat-num">&lt; 1%</div>
+                            <div class="about-stat-label">衣到衣閉環回收率</div>
+                            <div class="about-stat-desc">全球每年消耗約 5,300 萬公噸服飾纖維，超過 97% 仍仰賴原生原料；高達 87% 舊衣最終遭掩埋或焚化，消費後真正回到新衣循環的比例不到 0.1%。</div>
+                            <div class="about-stat-src">資料基準：Ellen MacArthur Foundation</div>
+                        </div>
+                        <div class="about-stat-card">
+                            <div class="about-stat-num">930 億 m³</div>
+                            <div class="about-stat-label">產業年耗淡水與水污染</div>
+                            <div class="about-stat-desc">紡織業每年消耗全球約 4% 淡水並製造約 20% 工業水污染；未經有機把關的傳統慣行棉僅佔 2.5% 耕地，卻耗用全球 16% 農藥，每公斤耗水約 4,300 公升。</div>
+                            <div class="about-stat-src">資料基準：全球紡織足跡基準統計</div>
+                        </div>
+                        <div class="about-stat-card">
+                            <div class="about-stat-num">50 萬公噸</div>
+                            <div class="about-stat-label">每年機洗塑膠微粒入海</div>
+                            <div class="about-stat-desc">聚酯、尼龍、壓克力與彈性纖維等石化材質佔衣料大宗，每次洗衣脫落的微纖維佔海洋初級微塑膠約 35%，其中約 40% 會穿透現有污水處理廠。</div>
+                            <div class="about-stat-src">資料基準：海洋微塑膠研究彙整</div>
+                        </div>
+                        <div class="about-stat-card">
+                            <div class="about-stat-num">-36%</div>
+                            <div class="about-stat-label">單衣平均穿著次數下滑</div>
+                            <div class="about-stat-desc">全球服飾產量 15 年翻倍，超快時尚單品平均僅穿 7 至 10 次就被淘汰，使產業年排約 12 億公噸二氧化碳當量；反之，只要將單衣穿著次數倍增即可減少約 44% 碳排放。</div>
+                            <div class="about-stat-src">資料基準：服飾生命週期評估</div>
+                        </div>
+                    </div>
+                    <p class="about-p">
+                        這意味著永續的第一步從來不只是「挑材質」，還包含<strong>避免衝動購買會被束之高閣的衣物</strong>，並在入手前確認這件衣服是否值得長久穿著與維修。
+                    </p>
+                </section>
+                """
+            ),
+            unsafe_allow_html=True,
+        )
 
-    with dock_mode:
-        with st.popover(mode_label, use_container_width=True):
-            st.markdown("##### 🎛️ 切換檢驗情境")
-            input_mode = st.radio(
-                "選擇檢驗情境",
-                ("🏷️ 現場／已有衣服（拍水洗標）", "🛒 網購下單前（免水洗標）"),
-                key="gw_input_mode",
+        st.markdown(
+            _flat_html(
+                """
+                <section id="sec-supply-chain" class="about-sec about-sec-warm gw-spotlight">
+                    <div class="about-sec-kicker">02 / SUPPLY CHAIN DISCLOSURES &amp; GREENWASHING ALERTS</div>
+                    <h2 class="about-sec-title">供應鏈組織與國際法規已揭露的負面真相與漂綠警訊</h2>
+                    <p class="about-p">
+                        近年多家紡織標準組織、消費者保護研究機構與政府監管單位陸續點出服飾供應鏈長期存在的「資訊不透明」與「話術包裝」問題。以下四項正是消費者最常踩雷、也最需要機器輔助交叉查核的實務現象：
+                    </p>
+                    <div class="about-issue-list">
+                        <div class="about-issue-card risk-high">
+                            <div class="about-issue-head">
+                                <span class="about-issue-title">1. 空泛環保詞彙氾濫，歐盟與台灣已立規嚴管</span>
+                                <span class="about-org-tag">歐盟 EmpCo 指令 × 台灣環境部反漂綠指引</span>
+                            </div>
+                            <div class="about-issue-body">
+                                歐盟於 <strong>Directive (EU) 2024/825（2026 年 9 月全面生效）</strong>明定：若缺乏官方或受驗證的卓越環境績效佐證，嚴禁使用「Eco-Friendly」、「Green」、「Natural」、「Biodegradable」等泛環保詞彙，亦禁止以碳權抵換宣稱「碳中和」或使用品牌自創標章，違者最高可處年營業額 4% 罰鍰。台灣環境部《2026 反漂綠指引》亦明確要求永續宣稱必須「真實有效、範圍相稱且禁用模糊／絕對性用語」。
+                            </div>
+                        </div>
+                        <div class="about-issue-card risk-high">
+                            <div class="about-issue-head">
+                                <span class="about-issue-title">2.「漂綠七宗罪」與自繪假標籤誤導消費者</span>
+                                <span class="about-org-tag">UL Solutions / TerraChoice 漂綠基準</span>
+                            </div>
+                            <div class="about-issue-body">
+                                常見手法包含：品牌自繪「小綠葉／微笑地球」圖示營造官方背書假象（崇拜假標籤）；僅因含有 20% 再生紗或僅取得不含毒物的 <strong>OEKO-TEX® STANDARD 100</strong>，就將混紡塑膠衣包裝為「100% 永續循環」（隱藏權衡）；或將法規早已禁止添加的偶氮染料、重金屬吹噓成「獨家環保安心規格」（無關緊要）。
+                            </div>
+                        </div>
+                        <div class="about-issue-card risk-mid">
+                            <div class="about-issue-head">
+                                <span class="about-issue-title">3. 認證證號斷鏈與局部材料冒充整件成衣</span>
+                                <span class="about-org-tag">Textile Exchange（GRS / OCS / RCS / TE-301）</span>
+                            </div>
+                            <div class="about-issue-body">
+                                紡織供應鏈查核揭露兩大常見挪用：其一是以<strong>企業證書（Scope Certificate）</strong>或上游布廠編號直接印在末端成衣吊牌上，缺少交易證書（TC）全程追溯；其二是將未達 <strong>GRS ≥ 50%</strong> 吊牌門檻（例如僅含 20%～30% 再生聚酯）或僅布料零件通過 <strong>bluepass Article</strong> 驗證的衣物，在廣告上放大成「整件國際環保認證」。
+                            </div>
+                        </div>
+                        <div class="about-issue-card risk-mid">
+                            <div class="about-issue-head">
+                                <span class="about-issue-title">4. 高風險化學助劑、人造絲毀林與賣場資訊黑箱</span>
+                                <span class="about-org-tag">bluesign® / OEKO-TEX® / 纖維基準紅旗</span>
+                            </div>
+                            <div class="about-issue-body">
+                                傳統未經驗證的<strong>一般嫘縈／黏膠（Viscose）</strong>製程使用劇毒二硫化碳（CS₂）並可能涉及雨林砍伐；傳統防水透濕衣物常含不易降解的 <strong>PFAS/PFC 含氟永久化學品</strong>；部分「竹纖維」宣稱實為經強烈化學抽絲的黏膠纖維；更普遍的是電商商品頁只寫「舒適面料、機能透氣」，刻意隱匿真實成分比例與產地，讓消費者無從查證。
+                            </div>
+                        </div>
+                    </div>
+                </section>
+                """
+            ),
+            unsafe_allow_html=True,
+        )
+
+        st.markdown(
+            _flat_html(
+                """
+                <section id="sec-tw-facts" class="about-sec gw-spotlight">
+                    <div class="about-sec-kicker">03 / BLENDED RECYCLING &amp; TAIWAN GUIDELINES</div>
+                    <h2 class="about-sec-title">為什麼投進回收箱的舊衣，大多回不了新衣？</h2>
+                    <p class="about-p">
+                        許多人以為只要把穿膩的衣服投進社區舊衣回收箱，就會自動變成再生纖維。然而在真實紡織回收工程裡，<strong>纖維是否「異質混紡」與是否含彈性纖維（Spandex / Elastane / Lycra），幾乎決定了這件衣服的終點命運</strong>：
+                    </p>
+                    <div class="about-tier-grid">
+                        <div class="about-tier-card risk-low">
+                            <div class="about-tier-title">第一級｜可閉環回收（Tier 1）</div>
+                            <div class="about-tier-body"><strong>100% 單一純質纖維</strong>（純棉、純聚酯、尼龍 6、萊賽爾、純羊毛）。去除鈕扣拉鍊與印花塗層後，具備熔融抽絲或化學溶解再生的循環潛力。</div>
+                        </div>
+                        <div class="about-tier-card risk-mid">
+                            <div class="about-tier-title">第二級｜僅能降級利用（Tier 2）</div>
+                            <div class="about-tier-body"><strong>同屬性混紡</strong>（例如棉與亞麻等天然植物纖維交織）。多數僅能物理破碎降級作為工業隔熱棉、填充料或擦拭布，難以變回高強度成衣紗線。</div>
+                        </div>
+                        <div class="about-tier-card risk-high">
+                            <div class="about-tier-title">第三級｜實質回收死角（Tier 3）</div>
+                            <div class="about-tier-body"><strong>天然＋石化異質混紡或含彈性纖維</strong>（如 65% 棉＋35% 聚酯、98% 棉＋2% 彈性纖維）。現行大規模商業系統極難低成本化學分離，往往只能焚化或降級處理。</div>
+                        </div>
+                    </div>
+                    <p class="about-p">
+                        在台灣，依<strong>環境部資源循環署舊衣回收規範</strong>，也不是所有紡織品都能投入舊衣回收箱——投錯反而會整批污染乾淨衣物，降低再利用價值：
+                    </p>
+                    <div class="about-tw-grid">
+                        <div class="about-tw-box is-ok">
+                            <div class="about-tw-title">✅ 可投入舊衣回收箱（須乾淨乾燥、未破損）</div>
+                            <div class="about-tw-body">經清洗晾乾且保持堪用之外衣、T 恤、襯衫、外褲、牛仔褲、裙裝、洋裝、背心、外套、西裝與毛衣。優先順序建議：<strong>修補續穿 → 二手轉贈或合法公益管道 → 清潔後投回收箱</strong>。</div>
+                        </div>
+                        <div class="about-tw-box is-no">
+                            <div class="about-tw-title">❌ 嚴禁投入回收箱（請裝袋交一般垃圾車）</div>
+                            <div class="about-tw-body">貼身衣物（內衣褲、襪子、絲襪、泳衣）、毛巾浴巾與寢具家飾（床單棉被枕頭窗簾地毯）、破損髒污發霉衣物，以及鞋包帽皮帶玩偶與純皮革製品。破損混紡常降級為擦拭布或轉製 SRF 固體再生燃料。</div>
+                        </div>
+                    </div>
+                </section>
+                """
+            ),
+            unsafe_allow_html=True,
+        )
+
+        st.markdown(
+            _flat_html(
+                """
+                <section id="sec-mission" class="about-sec about-sec-warm gw-spotlight">
+                    <div class="about-sec-kicker">04 / WHY WE BUILT THIS TOOL</div>
+                    <h2 class="about-sec-title">我們的初心——把看得懂標章的能力還給消費者</h2>
+                    <p class="about-p">
+                        我們設計這套工具時刻意採用<strong>「雙核心獨立評分」</strong>：<strong>漂綠風險（🔴 高度疑慮／🟡 資訊模糊或局部放大／🟢 無漂綠或誠實揭露）</strong>單純評判品牌有沒有誇大說謊；<strong>永續表現（🌿 A ～ 🪨 D 級）</strong>則客觀評估衣物成分對地球與回收體系的真實友善度。這樣一來，誠實標示混紡比例的日常衣物不會被冤枉成漂綠，而把再生料當遮羞布的誇大行銷也會被精準揪出。
+                    </p>
+                    <p class="about-p">
+                        無論你正在門市逛街想直接拍下衣服水洗標，或是在網購下單前只看到截圖與宣傳文案（系統會自動協助盤點賣場缺漏資訊並產出可直接複製的「賣家提問範本」），你都可以安心使用。所有上傳或拍攝的照片<strong>僅於伺服器記憶體即時判讀，絕不儲存於硬碟</strong>。
+                    </p>
+                </section>
+                """
+            ),
+            unsafe_allow_html=True,
+        )
+
+        if st.button("🔍 回到首頁，立即檢驗手邊衣物", key="about_bottom_back_btn", type="primary", use_container_width=True):
+            st.session_state["active_page"] = "home"
+            st.rerun()
+
+    with side_col:
+        st.markdown(
+            _flat_html(
+                """
+                <div class="about-side-sticky">
+                    <div class="about-side-card gw-spotlight">
+                        <div class="about-side-title">📑 本頁章節目錄</div>
+                        <div class="about-side-toc">
+                            <a class="about-toc-link" href="#sec-shopping" data-scroll-target="sec-shopping">01 ｜ 隨意購物的地球代價</a>
+                            <a class="about-toc-link" href="#sec-supply-chain" data-scroll-target="sec-supply-chain">02 ｜ 供應鏈揭露與漂綠警訊</a>
+                            <a class="about-toc-link" href="#sec-tw-facts" data-scroll-target="sec-tw-facts">03 ｜ 混紡回收難題與台灣規範</a>
+                            <a class="about-toc-link" href="#sec-mission" data-scroll-target="sec-mission">04 ｜ 雙核心檢驗初心與承諾</a>
+                        </div>
+                    </div>
+                    <div class="about-side-card gw-spotlight">
+                        <div class="about-side-title">🚨 買衣前 30 秒自保清單</div>
+                        <ol class="about-check-list">
+                            <li><strong>核對完整百分比：</strong>看到「含再生聚酯／有機棉」務必追問精確佔比與是否包含彈性纖維。</li>
+                            <li><strong>有標章必查證號：</strong>認明 GOTS、GRS、OEKO-TEX® MADE IN GREEN 或 bluesign® 等可驗證證號／QR，不輕信自繪綠葉圖。</li>
+                            <li><strong>分清「無毒」與「永續」：</strong>STANDARD 100 僅代表出廠無毒殘留，不等於有機種植或可回收。</li>
+                            <li><strong>問自己會穿幾次：</strong>挑選 100% 單一純質且耐穿易修補的款式，延長壽命就是最直接的減碳。</li>
+                        </ol>
+                    </div>
+                </div>
+                """
+            ),
+            unsafe_allow_html=True,
+        )
+        if st.button("← 返回檢驗工作台", key="about_side_back_btn", use_container_width=True):
+            st.session_state["active_page"] = "home"
+            st.rerun()
+
+
+if st.session_state.get("active_page") == "about":
+    render_about_page()
+else:
+    # --- 頂部懸浮玻璃導覽列（整合工具簡介、知識庫開關與檢驗紀錄，釋放全寬主舞台） ---
+    nav_brand, nav_kb, nav_hist, nav_info = st.columns([2.5, 0.85, 0.9, 0.65], vertical_alignment="center")
+    with nav_brand:
+        st.markdown(
+            """
+            <span class="top-nav-anchor"></span>
+            <div class="top-brand">
+                <span class="brand-badge">🌿</span>
+                <span class="brand-title">服飾永續與漂綠檢驗助手</span>
+                <span class="brand-sub">核對成分認證 · 解析混紡回收 · 漂綠七宗罪查核</span>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    with nav_kb:
+        with st.popover("📚 知識庫", use_container_width=True):
+            st.subheader("📚 永續規範知識庫")
+            use_kb = st.toggle(
+                "開啟知識庫",
+                key="use_kb_toggle",
+                help="開啟後會參考本地服飾永續規範文件進行審查；關閉則僅依 AI 內建知識判讀",
+            )
+            if use_kb:
+                if KB_FILES:
+                    st.caption(f"目前狀態：已開啟（共載入 **{len(KB_FILES)}** 份規範文件）")
+                    st.caption("  \n".join(f"• `{f}`" for f in KB_FILES))
+                else:
+                    st.warning("⚠️ 尚未在 `kb_docs` 資料夾偵測到 `.docx` 檔案")
+            else:
+                st.caption("目前狀態：已關閉（本次將僅依 AI 內建知識判讀）")
+            for warn in KB_WARNINGS:
+                st.warning(warn)
+
+    with nav_hist:
+        with st.popover(f"🕘 紀錄 ({len(scan_history)})", use_container_width=True):
+            st.subheader("🕘 本次檢驗紀錄")
+            if scan_history:
+                for rec in scan_history:
+                    if st.button(f"{rec['label']}（{rec['time']}）", key=f"hist_{rec['id']}", use_container_width=True):
+                        st.session_state["current_report"] = rec
+                        st.rerun()
+            else:
+                st.caption("尚無檢驗紀錄；送出分析後會自動保留最近 5 筆結果。")
+
+    with nav_info:
+        if st.button("ℹ️ 簡介", key="nav_to_about", use_container_width=True):
+            st.session_state["active_page"] = "about"
+            st.rerun()
+
+    # --- 上方主舞台佔位區（報告結果／雙核心評分說明置於視覺主角位置） ---
+    stage_container = st.container()
+
+    # --- 底部 Gemini 風格細長懸浮玻璃膠囊指令列（＋ 合併上傳／拍照、情境膠囊、單行文案與水波紋主按鈕） ---
+    cur_mode_val = st.session_state.get("gw_input_mode", "🏷️ 現場／已有衣服（拍水洗標）")
+    is_online_preview = str(cur_mode_val).startswith("🛒")
+    n_uploaded = len(st.session_state.get("unified_uploader") or [])
+    plus_label = f"＋ {n_uploaded}" if n_uploaded else "＋"
+    mode_label = "🛒 網購" if is_online_preview else "🏷️ 現場"
+
+    with st.container(border=True):
+        st.markdown('<span class="gw-dock-anchor"></span>', unsafe_allow_html=True)
+        dock_plus, dock_mode, dock_text, dock_cta = st.columns([0.46, 0.78, 2.86, 0.9], vertical_alignment="center")
+
+        with dock_mode:
+            with st.popover(mode_label, use_container_width=True):
+                st.markdown("##### 🎛️ 切換檢驗情境")
+                input_mode = st.radio(
+                    "選擇檢驗情境",
+                    ("🏷️ 現場／已有衣服（拍水洗標）", "🛒 網購下單前（免水洗標）"),
+                    key="gw_input_mode",
+                    label_visibility="collapsed",
+                )
+                is_online_mode = input_mode.startswith("🛒")
+                if is_online_mode:
+                    st.caption("✅ 請截：成分比例／產地、認證標章、環保宣稱圖 ｜ ❌ 免截：穿搭照、尺寸表、評價")
+
+        with dock_plus:
+            with st.popover(plus_label, use_container_width=True):
+                st.markdown("##### 📎 新增衣物照片")
+                uploader_label = (
+                    f"上傳賣場規格或宣稱截圖（最多 {MAX_IMAGES} 張）"
+                    if is_online_mode
+                    else f"上傳水洗標／吊牌或商品頁（最多 {MAX_IMAGES} 張）"
+                )
+                uploaded_files = st.file_uploader(
+                    uploader_label,
+                    type=["jpg", "jpeg", "png", "webp"],
+                    accept_multiple_files=True,
+                    key="unified_uploader",
+                )
+                st.divider()
+                enable_camera = st.toggle("📷 現場相機拍攝（適合手機逛街實測）", value=False)
+                camera_photo = st.camera_input("對準衣物水洗標或吊牌拍照") if enable_camera else None
+
+                raw_inputs = list(uploaded_files or [])
+                if camera_photo is not None:
+                    raw_inputs.append(camera_photo)
+                if len(raw_inputs) > MAX_IMAGES:
+                    st.warning(f"⚠️ 單次分析上限為 {MAX_IMAGES} 張圖片，已自動採用前 {MAX_IMAGES} 張。")
+                    raw_inputs = raw_inputs[:MAX_IMAGES]
+
+                processed_images: list[bytes] = []
+                if raw_inputs:
+                    thumb_cols = st.columns(min(3, len(raw_inputs)))
+                    for i, file in enumerate(raw_inputs):
+                        img_bytes = compress_image(file.getvalue())
+                        processed_images.append(img_bytes)
+                        with thumb_cols[i % len(thumb_cols)]:
+                            st.image(img_bytes, caption=f"圖 {i + 1} ({len(img_bytes) // 1024}KB)")
+
+                st.caption("💡 圖片僅於記憶體即時判讀，絕不儲存於硬碟；網購無水洗標或未附國際認證時，系統仍會公正體檢並附上賣家提問範本。")
+
+        with dock_text:
+            text_placeholder = (
+                "貼上賣場成分說明、產地或環保宣傳（可點左側 ＋ 上傳截圖）..."
+                if is_online_mode
+                else "選填品牌宣傳文案或環保宣言（可點左側 ＋ 上傳水洗標或現場拍照）..."
+            )
+            claim_text = st.text_input(
+                "品牌宣傳文案或賣場規格",
+                placeholder=text_placeholder,
+                max_chars=MAX_CLAIM_CHARS,
                 label_visibility="collapsed",
             )
-            is_online_mode = input_mode.startswith("🛒")
-            if is_online_mode:
-                st.caption("✅ 請截：成分比例／產地、認證標章、環保宣稱圖 ｜ ❌ 免截：穿搭照、尺寸表、評價")
 
-    with dock_plus:
-        with st.popover(plus_label, use_container_width=True):
-            st.markdown("##### 📎 新增衣物照片")
-            uploader_label = (
-                f"上傳賣場規格或宣稱截圖（最多 {MAX_IMAGES} 張）"
-                if is_online_mode
-                else f"上傳水洗標／吊牌或商品頁（最多 {MAX_IMAGES} 張）"
-            )
-            uploaded_files = st.file_uploader(
-                uploader_label,
-                type=["jpg", "jpeg", "png", "webp"],
-                accept_multiple_files=True,
-                key="unified_uploader",
-            )
-            st.divider()
-            enable_camera = st.toggle("📷 現場相機拍攝（適合手機逛街實測）", value=False)
-            camera_photo = st.camera_input("對準衣物水洗標或吊牌拍照") if enable_camera else None
+        with dock_cta:
+            run_real_ai = st.button("🔍 開始分析", key="run_real_ai_btn", type="primary", use_container_width=True)
 
-            raw_inputs = list(uploaded_files or [])
-            if camera_photo is not None:
-                raw_inputs.append(camera_photo)
-            if len(raw_inputs) > MAX_IMAGES:
-                st.warning(f"⚠️ 單次分析上限為 {MAX_IMAGES} 張圖片，已自動採用前 {MAX_IMAGES} 張。")
-                raw_inputs = raw_inputs[:MAX_IMAGES]
-
-            processed_images: list[bytes] = []
-            if raw_inputs:
-                thumb_cols = st.columns(min(3, len(raw_inputs)))
-                for i, file in enumerate(raw_inputs):
-                    img_bytes = compress_image(file.getvalue())
-                    processed_images.append(img_bytes)
-                    with thumb_cols[i % len(thumb_cols)]:
-                        st.image(img_bytes, caption=f"圖 {i + 1} ({len(img_bytes) // 1024}KB)")
-
-            st.caption("💡 圖片僅於記憶體即時判讀，絕不儲存於硬碟；網購無水洗標或未附國際認證時，系統仍會公正體檢並附上賣家提問範本。")
-
-    with dock_text:
-        text_placeholder = (
-            "貼上賣場成分說明、產地或環保宣傳（可點左側 ＋ 上傳截圖）..."
-            if is_online_mode
-            else "選填品牌宣傳文案或環保宣言（可點左側 ＋ 上傳水洗標或現場拍照）..."
-        )
-        claim_text = st.text_input(
-            "品牌宣傳文案或賣場規格",
-            placeholder=text_placeholder,
-            max_chars=MAX_CLAIM_CHARS,
-            label_visibility="collapsed",
-        )
-
-    with dock_cta:
-        run_real_ai = st.button("🔍 開始分析", type="primary", use_container_width=True)
-
-with stage_container:
-    if run_real_ai:
-        if not processed_images and not claim_text.strip():
-            st.warning("👇 請先在下方指令列上傳照片，或貼上賣場規格與宣傳文案再開始分析！")
-            if st.session_state["current_report"]:
-                render_report_dashboard(st.session_state["current_report"])
+    with stage_container:
+        if run_real_ai:
+            if not processed_images and not claim_text.strip():
+                st.warning("👇 請先在下方指令列上傳照片，或貼上賣場規格與宣傳文案再開始分析！")
+                if st.session_state["current_report"]:
+                    render_report_dashboard(st.session_state["current_report"])
+                else:
+                    render_scoring_guide()
+            elif not API_KEYS:
+                st.error("❌ 尚未在 `.env` 或雲端 Secrets 中設定有效的 `GEMINI_API_KEYS`。")
             else:
-                render_scoring_guide()
-        elif not API_KEYS:
-            st.error("❌ 尚未在 `.env` 或雲端 Secrets 中設定有效的 `GEMINI_API_KEYS`。")
+                retrieved_kb = (
+                    retrieve_relevant_kb_context(KB_CHUNKS_BY_FILE, claim_text)
+                    if use_kb and KB_FILES
+                    else ""
+                )
+                result = run_ai_analysis(
+                    api_keys=API_KEYS,
+                    invalid_keys=invalid_key_indices,
+                    image_bytes_list=processed_images,
+                    claim_text=claim_text,
+                    retrieved_kb=retrieved_kb,
+                    is_online_mode=is_online_mode,
+                )
+                if result:
+                    st.session_state["current_report"] = result
+                    scan_history.insert(0, result)
+                    del scan_history[MAX_HISTORY_ITEMS:]
+                    st.rerun()
+        elif st.session_state["current_report"]:
+            render_report_dashboard(st.session_state["current_report"])
         else:
-            retrieved_kb = (
-                retrieve_relevant_kb_context(KB_CHUNKS_BY_FILE, claim_text)
-                if use_kb and KB_FILES
-                else ""
-            )
-            result = run_ai_analysis(
-                api_keys=API_KEYS,
-                invalid_keys=invalid_key_indices,
-                image_bytes_list=processed_images,
-                claim_text=claim_text,
-                retrieved_kb=retrieved_kb,
-                is_online_mode=is_online_mode,
-            )
-            if result:
-                st.session_state["current_report"] = result
-                scan_history.insert(0, result)
-                del scan_history[MAX_HISTORY_ITEMS:]
-                st.rerun()
-    elif st.session_state["current_report"]:
-        render_report_dashboard(st.session_state["current_report"])
-    else:
-        render_scoring_guide()
+            render_scoring_guide()
