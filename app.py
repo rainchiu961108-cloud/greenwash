@@ -217,22 +217,38 @@ def load_api_keys(env_mtime: float) -> tuple[str, ...]:
     )
 
 
-@st.cache_data(show_spinner=False, max_entries=4)
+def _read_secret_value(key_name: str) -> str:
+    """從環境變數或 st.secrets（含大小寫與常見區塊）讀取設定值，避免雲端動態更新 Secrets 時被快取鎖死"""
+    val = os.getenv(key_name) or os.getenv(key_name.lower()) or ""
+    if val:
+        return str(val)
+    try:
+        for candidate in (key_name, key_name.lower()):
+            if candidate in st.secrets:
+                v = st.secrets[candidate]
+                if v:
+                    return str(v)
+        for sec_name in ("supabase", "SUPABASE", "general", "secrets"):
+            sec = st.secrets.get(sec_name)
+            if hasattr(sec, "get"):
+                for candidate in (key_name, key_name.lower()):
+                    if sec.get(candidate):
+                        return str(sec.get(candidate))
+    except Exception:
+        pass
+    return ""
+
+
 def load_supabase_config(env_mtime: float) -> tuple[str, str]:
-    """讀取 Supabase URL 與密鑰（相容 .env 與雲端 st.secrets，並自動標準化 /rest/v1 後綴）"""
-    load_dotenv(override=True)
-    raw_url = os.getenv("SUPABASE_URL") or ""
-    raw_key = os.getenv("SUPABASE_KEY") or ""
-    if not raw_url or not raw_key:
-        try:
-            raw_url = raw_url or str(st.secrets.get("SUPABASE_URL") or "")
-            raw_key = raw_key or str(st.secrets.get("SUPABASE_KEY") or "")
-        except Exception:
-            pass
-    url = str(raw_url).strip().rstrip("/")
+    """讀取 Supabase URL 與密鑰（即時偵測 .env 與雲端 st.secrets，並自動標準化 /rest/v1 後綴）"""
+    if env_mtime > 0:
+        load_dotenv(override=True)
+    raw_url = _read_secret_value("SUPABASE_URL")
+    raw_key = _read_secret_value("SUPABASE_KEY")
+    url = str(raw_url).strip().strip('"').strip("'").rstrip("/")
     if url.endswith("/rest/v1"):
         url = url[:-8].rstrip("/")
-    key = str(raw_key).strip()
+    key = str(raw_key).strip().strip('"').strip("'")
     if "你的專案" in url or "你的Supabase" in key:
         return "", ""
     return url, key
