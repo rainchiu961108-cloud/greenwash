@@ -1881,7 +1881,7 @@ HAS_SUPABASE = bool(SUPABASE_URL and SUPABASE_KEY)
 invalid_key_indices: set[int] = st.session_state.setdefault("invalid_key_indices", set())
 scan_history: list[dict] = st.session_state.setdefault("scan_history", [])
 st.session_state.setdefault("current_report", None)
-st.session_state.setdefault("use_kb_toggle", True)
+st.session_state.setdefault("use_kb_enabled", True)
 st.session_state.setdefault("auth_user", None)
 st.session_state.setdefault("cloud_history", [])
 st.session_state.setdefault("auth_feedback", None)
@@ -3825,11 +3825,16 @@ with nav_brand:
     )
 
 with nav_kb:
+    def _sync_kb_toggle() -> None:
+        st.session_state["use_kb_enabled"] = bool(st.session_state.get("use_kb_toggle", True))
+
     with st.popover("📚 知識庫", use_container_width=True):
         st.subheader("📚 永續規範知識庫")
         use_kb = st.toggle(
             "開啟知識庫",
+            value=bool(st.session_state["use_kb_enabled"]),
             key="use_kb_toggle",
+            on_change=_sync_kb_toggle,
             help="開啟後會參考本地服飾永續規範文件進行審查；關閉則僅依 AI 內建知識判讀",
         )
         if use_kb:
