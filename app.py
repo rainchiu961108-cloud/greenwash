@@ -3,17 +3,20 @@ import hashlib
 import hmac
 import html
 import io
+import ipaddress
 import json
 import os
 import queue
 import random
 import re
 import secrets
+import socket
 import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import urllib.robotparser
 import xml.etree.ElementTree as ET
 import zipfile
 from dotenv import load_dotenv
@@ -43,6 +46,10 @@ STREAM_CHUNK_STALL_SEC = 45.0   # 開始跳字後取消總時限，僅防單次�
 SDK_REQUEST_TIMEOUT_MS = 300000 # 底層連線放寬至 5 分鐘，確保跳字後可完整生成整份報告
 MAX_HISTORY_ITEMS = 5
 MAX_CLOUD_HISTORY_ITEMS = 30
+URL_CHECK_TIMEOUT_SEC = 8.0
+URL_ROBOTS_TIMEOUT_SEC = 3.0
+URL_MAX_READ_BYTES = 350 * 1024
+URL_MIN_TEXT_CHARS = 120
 
 WORD_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 _BR_TAG_RE = re.compile(r"<br\s*/?>", re.IGNORECASE)
@@ -53,6 +60,26 @@ _PLANT_A_RE = re.compile(r"\U0001f33f(?=\s*A)")
 _PLANT_ANY_RE = re.compile(r"\U0001f33f")
 _SPROUT_B_RE = re.compile(r"\U0001f331(?=\s*B)")
 _SPROUT_ANY_RE = re.compile(r"\U0001f331")
+_URL_EXTRACT_RE = re.compile(r"https?://[^\s<>'\"）)】，,。]+", re.IGNORECASE)
+_HTML_TITLE_RE = re.compile(r"<title[^>]*>([\s\S]*?)</title>", re.IGNORECASE)
+_OG_TITLE_RE = re.compile(r'<meta[^>]+property=["\']og:title["\'][^>]+content=["\']([^"\']+)["\']', re.IGNORECASE)
+_HTML_NOISE_RE = re.compile(
+    r"<(?:script|style|noscript|svg|head)[^>]*>[\s\S]*?</(?:script|style|noscript|svg|head)>|<!--[\s\S]*?-->",
+    re.IGNORECASE,
+)
+_JSON_LD_RE = re.compile(r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>([\s\S]*?)</script>', re.IGNORECASE)
+_HTML_TAG_RE = re.compile(r"<[^>]+>")
+_BLOCKED_ECOM_HOSTS = (
+    "shopee.tw", "shopee.com", "shp.ee", "s.shopee.tw",
+    "momoshop.com.tw", "momo.dm", "taobao.com", "tmall.com", "1688.com",
+    "coupang.com", "shein.com",
+)
+_BOT_BLOCK_MARKERS = (
+    "just a moment", "attention required! | cloudflare", "cf-browser-verification",
+    "verify you are human", "access denied", "enable javascript and cookies",
+    "please enable js", "bot protection", "perimeterx", "datadome", "captcha",
+    "驗證您是人類", "請先登入", "請登入會員",
+)
 
 
 def _make_brand_emblem_uri(garment_color: str, loop_color: str) -> str:
@@ -505,6 +532,239 @@ def compress_image(raw_bytes: bytes) -> bytes:
                 img.save(buf, format="JPEG", quality=52, optimize=True)
                 data = buf.getvalue()
         return data
+
+
+def _is_public_hostname(hostname: str | None) -> bool:
+    """驗證主機名稱是否為公開網際網路位址，封鎖本機、私有內網與保留 IP（防 SSRF）"""
+    host = str(hostname or "").strip().lower().rstrip(".")
+    if not host or host == "localhost" or "." not in host:
+        return False
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except Exception:
+        return False
+    if not infos:
+        return False
+    for info in infos:
+        raw_ip = info[4][0].split("%", 1)[0]
+        try:
+            ip_obj = ipaddress.ip_address(raw_ip)
+        except ValueError:
+            return False
+        if (
+            ip_obj.is_private
+            or ip_obj.is_loopback
+            or ip_obj.is_link_local
+            or ip_obj.is_multicast
+            or ip_obj.is_reserved
+            or ip_obj.is_unspecified
+        ):
+            return False
+    return True
+
+
+def _is_blocked_ecom_host(hostname: str | None) -> bool:
+    """檢查是否為已知設有強制登入牆或嚴格防讀取的封閉電商平台"""
+    host = str(hostname or "").strip().lower().rstrip(".")
+    return any(host == blocked or host.endswith(f".{blocked}") for blocked in _BLOCKED_ECOM_HOSTS)
+
+
+class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """重新導向防護：每次跳轉前皆驗證目標網址為公開網域與 http/https 協定"""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        next_req = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if next_req is None:
+            return None
+        parsed = urllib.parse.urlparse(next_req.full_url)
+        if parsed.scheme.lower() not in ("http", "https") or not _is_public_hostname(parsed.hostname):
+            raise urllib.error.URLError("重新導向至不支援的位址")
+        return next_req
+
+
+def _extract_candidate_url(raw_input: str) -> str:
+    """從使用者輸入（含手機複製分享的文字前綴）萃取網址並補齊 https://"""
+    raw = str(raw_input or "").strip()
+    if not raw:
+        return ""
+    m = _URL_EXTRACT_RE.search(raw)
+    if m:
+        return m.group(0).rstrip(".,;!?」』》〉")
+    for token in raw.split():
+        cleaned = token.strip("<>'\"()[]{}.,;!?")
+        if cleaned.lower().startswith("www.") and "." in cleaned[4:]:
+            return f"https://{cleaned}"
+    return raw
+
+
+def check_url_readable_for_ai(raw_input: str) -> dict:
+    """前置安檢：零額度確認商品網址是否可被讀取（不切塊、交由 AI 自行判讀整頁）"""
+    raw_trimmed = str(raw_input or "").strip()
+    candidate = _extract_candidate_url(raw_trimmed)
+    parsed = urllib.parse.urlparse(candidate)
+    scheme = parsed.scheme.lower()
+    host = (parsed.hostname or "").lower()
+    base_res = {
+        "ok": False,
+        "url": candidate,
+        "domain": host,
+        "title": "",
+        "reason": "",
+        "kb_hint_text": "",
+        "raw_input": raw_trimmed,
+    }
+
+    if not raw_trimmed or scheme not in ("http", "https") or not parsed.netloc:
+        return {**base_res, "reason": "請輸入有效的商品網頁連結（需以 https:// 或 http:// 開頭）。"}
+
+    if _is_blocked_ecom_host(host):
+        return {
+            **base_res,
+            "reason": "此購物平台設有嚴格防讀取與登入限制（常見於蝦皮、Momo、淘寶、酷澎等），AI 無法直接讀取頁面；請改用下方上傳商品頁截圖，或複製賣場規格文字貼上。",
+        }
+
+    if not _is_public_hostname(host):
+        return {**base_res, "reason": "此連結無法解析或屬於不開放連線的內部位址，請確認貼上公開的商品網頁連結。"}
+
+    req_headers = {
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+        ),
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "zh-TW,zh;q=0.9,en;q=0.8",
+    }
+
+    # 檢查網站的自動化讀取規範（僅在明確禁止時攔截；逾時或無設定則放行至實測）
+    robots_url = f"{scheme}://{parsed.netloc}/robots.txt"
+    try:
+        robots_req = urllib.request.Request(robots_url, headers={"User-Agent": req_headers["User-Agent"]})
+        robots_opener = urllib.request.build_opener(_SafeRedirectHandler())
+        with robots_opener.open(robots_req, timeout=URL_ROBOTS_TIMEOUT_SEC) as r_resp:
+            robots_txt = r_resp.read(64 * 1024).decode("utf-8", errors="replace")
+        rp = urllib.robotparser.RobotFileParser()
+        rp.parse(robots_txt.splitlines())
+        if not rp.can_fetch("Googlebot", candidate):
+            return {
+                **base_res,
+                "reason": "此網站已設定禁止自動化讀取，AI 無法直接進入頁面；請改用下方上傳商品頁截圖，或複製賣場規格文字貼上。",
+            }
+    except Exception:
+        pass
+
+    # 發送實頁試讀檢查防爬牆、驗證頁與動態空白頁
+    opener = urllib.request.build_opener(_SafeRedirectHandler())
+    page_req = urllib.request.Request(candidate, headers=req_headers, method="GET")
+    try:
+        with opener.open(page_req, timeout=URL_CHECK_TIMEOUT_SEC) as resp:
+            final_url = resp.geturl() or candidate
+            final_parsed = urllib.parse.urlparse(final_url)
+            final_host = (final_parsed.hostname or host).lower()
+            final_path = (final_parsed.path or "").lower()
+
+            if _is_blocked_ecom_host(final_host) or any(
+                seg in final_path for seg in ("/login", "/signin", "/buyer/login", "/member/login")
+            ):
+                return {
+                    **base_res,
+                    "url": final_url,
+                    "domain": final_host,
+                    "reason": "此網址會跳轉至登入或受限頁面，AI 無法直接讀取；請改用下方上傳商品頁截圖，或複製賣場規格文字貼上。",
+                }
+
+            cf_mitigated = str(resp.headers.get("cf-mitigated", "")).lower()
+            if "challenge" in cf_mitigated:
+                return {
+                    **base_res,
+                    "url": final_url,
+                    "domain": final_host,
+                    "reason": "偵測到此網站設有安全驗證關卡，AI 無法直接進入頁面；請改用下方上傳商品頁截圖，或複製賣場規格文字貼上。",
+                }
+
+            content_type = str(resp.headers.get("Content-Type", "")).lower()
+            if "application/pdf" in content_type:
+                return {
+                    "ok": True,
+                    "url": final_url,
+                    "domain": final_host,
+                    "title": "公開 PDF 文件",
+                    "reason": "檢測通過！此網址可供 AI 直接讀取完整頁面（免截圖）。",
+                    "kb_hint_text": "",
+                    "raw_input": raw_trimmed,
+                }
+            if content_type and not any(t in content_type for t in ("text/html", "application/xhtml", "text/plain")):
+                return {
+                    **base_res,
+                    "url": final_url,
+                    "domain": final_host,
+                    "reason": "此連結並非一般商品網頁（可能是純圖片或檔案下載連結），請改貼商品頁面網址或直接上傳圖片。",
+                }
+
+            raw_bytes = resp.read(URL_MAX_READ_BYTES)
+            charset = resp.headers.get_content_charset() or "utf-8"
+            html_text = raw_bytes.decode(charset, errors="replace")
+    except urllib.error.HTTPError as e:
+        if e.code in (401, 403, 429, 503):
+            msg = "偵測到此網站設有防讀取保護或需登入驗證，AI 無法直接進入頁面；請改用下方上傳商品頁截圖，或複製賣場文字貼上。"
+        elif e.code in (404, 410):
+            msg = "找不到此商品頁面（可能已下架或網址有誤），請確認連結是否正確。"
+        else:
+            msg = "目前無法正常開啟此商品網頁，建議改用下方上傳商品頁截圖。"
+        return {**base_res, "reason": msg}
+    except Exception:
+        return {**base_res, "reason": "連線逾時或網站無法回應，建議改用下方上傳商品頁截圖，或複製賣場規格文字貼上。"}
+
+    og_m = _OG_TITLE_RE.search(html_text)
+    title_m = _HTML_TITLE_RE.search(html_text)
+    raw_title = og_m.group(1) if og_m else (title_m.group(1) if title_m else "")
+    clean_title = " ".join(html.unescape(_HTML_TAG_RE.sub(" ", raw_title)).split())[:60]
+
+    json_ld_parts = [
+        " ".join(html.unescape(m.group(1)).split())
+        for m in _JSON_LD_RE.finditer(html_text)
+    ]
+    json_ld_text = "\n".join(p for p in json_ld_parts if p)
+
+    stripped_html = _HTML_NOISE_RE.sub(" ", html_text)
+    plain_text = " ".join(html.unescape(_HTML_TAG_RE.sub(" ", stripped_html)).split())
+    title_low = clean_title.lower()
+    plain_low = plain_text.lower()
+
+    has_bot_marker = any(mk in title_low for mk in _BOT_BLOCK_MARKERS) or (
+        len(plain_text) < 800 and any(mk in plain_low for mk in _BOT_BLOCK_MARKERS)
+    )
+    if has_bot_marker:
+        return {
+            **base_res,
+            "url": final_url,
+            "domain": final_host,
+            "title": clean_title,
+            "reason": "偵測到此網站設有防機器人驗證或登入畫面，AI 無法直接讀取；請改用下方上傳商品頁截圖，或複製賣場規格文字貼上。",
+        }
+
+    json_ld_low = json_ld_text.lower()
+    has_product_ld = "product" in json_ld_low or any(
+        kw in json_ld_low for kw in ("cotton", "polyester", "material", "棉", "聚酯", "纖維", "材質")
+    )
+    if len(plain_text) < URL_MIN_TEXT_CHARS and not has_product_ld:
+        return {
+            **base_res,
+            "url": final_url,
+            "domain": final_host,
+            "title": clean_title,
+            "reason": "此商品頁內容採動態載入，AI 直接開啟只會看到空白頁面；請改用下方上傳商品頁截圖，或複製賣場規格文字貼上。",
+        }
+
+    kb_hint = "\n".join(part for part in (clean_title, json_ld_text, plain_text) if part)[:2500]
+    return {
+        "ok": True,
+        "url": final_url,
+        "domain": final_host,
+        "title": clean_title or final_host,
+        "reason": "檢測通過！此網址可供 AI 直接讀取完整頁面（免截圖）。",
+        "kb_hint_text": kb_hint,
+        "raw_input": raw_trimmed,
+    }
 
 
 # --- 本地知識庫解析與智慧檢索 ---
@@ -1619,6 +1879,9 @@ def render_report_dashboard(record: dict) -> None:
     top_l.success(f"✅ 分析完成（總耗時 **{elapsed:.1f}** 秒）")
     if top_r.button("📖 查看評分說明", use_container_width=True):
         open_scoring_guide_dialog()
+    if record.get("source_url"):
+        src_label = record.get("source_url_title") or urllib.parse.urlparse(record["source_url"]).netloc
+        st.caption(f"🌐 本次已直接讀取商品網頁分析：{src_label}")
     if record.get("truncated"):
         st.warning("⚠️ 本次報告內容較長，末尾可能受限於單次輸出上限而略微截斷；建議可重新分析或精簡輸入文字。")
 
@@ -1841,6 +2104,21 @@ def _iter_stream_with_first_token_timeout(
         yield payload
 
 
+def _collect_url_statuses(resp_obj, out_list: list[tuple[str, str]]) -> None:
+    """從模型回應或串流區塊萃取網址實際讀取狀態，供後續防誤判保底"""
+    try:
+        cands = getattr(resp_obj, "candidates", None) or ()
+        for cand in cands:
+            uc_meta = getattr(cand, "url_context_metadata", None)
+            for item in (getattr(uc_meta, "url_metadata", None) or ()):
+                r_url = str(getattr(item, "retrieved_url", "") or "")
+                r_status = str(getattr(item, "url_retrieval_status", "") or "")
+                if r_url or r_status:
+                    out_list.append((r_url, r_status))
+    except Exception:
+        pass
+
+
 def run_ai_analysis(
     api_keys: tuple[str, ...],
     invalid_keys: set[int],
@@ -1848,6 +2126,8 @@ def run_ai_analysis(
     claim_text: str,
     retrieved_kb: str,
     is_online_mode: bool = False,
+    source_url: str = "",
+    source_url_title: str = "",
 ) -> dict | None:
     """執行多節點與雙模型輪替之串流快篩分析，完成後回傳結構化報告紀錄"""
     system_prompt = (
@@ -1857,7 +2137,22 @@ def run_ai_analysis(
     )
 
     has_claim_text = bool(claim_text.strip())
-    if is_online_mode:
+    has_source_url = bool(source_url.strip())
+    if has_source_url and image_bytes_list:
+        mode_hint = (
+            "【本次輸入模式】：使用者同時提供了商品網頁連結與實物／補充圖片。"
+            "請直接讀取商品網頁中的品牌環保／永續宣傳、材質成分、產地與認證字號（自動忽略導覽列、推薦商品與尺寸表等雜訊），"
+            "並與上傳圖片進行交叉查核，完整輸出第 1～5 點（包含第 2 點【宣傳 vs. 實際成分交叉對照表】）。"
+        )
+    elif has_source_url:
+        mode_hint = (
+            "【本次輸入模式】：使用者處於「網購下單前（免水洗標）」模式並提供商品網頁連結。"
+            "請直接讀取該網頁中的商品名稱、法定纖維成分與比例、產地、洗滌說明、第三方認證標章／字號及環保宣稱，"
+            "自動忽略導覽列、頁尾、推薦商品與尺寸表等無關雜訊；"
+            "若網頁仍欠缺確切比例、是否含彈性纖維或產地，請具體指出資訊缺口，並在末尾 ===SUSTAIN_DATA=== 的『賣家提問』欄位產出禮貌實用的私訊提問範本；"
+            "完整輸出第 1～5 點（包含第 2 點【宣傳 vs. 實際成分交叉對照表】）。"
+        )
+    elif is_online_mode:
         mode_hint = (
             "【本次輸入模式】：使用者處於「網購下單前（免水洗標）」模式，"
             "僅有賣場文字規格或商品頁截圖，沒有實體水洗標照片。"
@@ -1891,15 +2186,20 @@ def run_ai_analysis(
             else Image.open(io.BytesIO(img_bytes))
         )
         user_contents.extend([f"【圖片 {idx_img}】", img_part])
+    if has_source_url:
+        user_contents.append(f"【商品網頁連結（請直接讀取此頁面完整內容進行審查）】：\n{source_url.strip()}")
     if has_claim_text:
         user_contents.append(f"【品牌宣傳文字】：\n{claim_text.strip()}")
 
-    gen_config = types.GenerateContentConfig(
-        system_instruction=system_prompt,
-        temperature=0.2,
-        max_output_tokens=MAX_OUTPUT_TOKENS,
-        thinking_config=types.ThinkingConfig(thinking_budget=THINKING_BUDGET),
-    )
+    config_kwargs = {
+        "system_instruction": system_prompt,
+        "temperature": 0.2,
+        "max_output_tokens": MAX_OUTPUT_TOKENS,
+        "thinking_config": types.ThinkingConfig(thinking_budget=THINKING_BUDGET),
+    }
+    if has_source_url and hasattr(types, "UrlContext"):
+        config_kwargs["tools"] = [types.Tool(url_context=types.UrlContext())]
+    gen_config = types.GenerateContentConfig(**config_kwargs)
 
     valid_indices = [i for i in range(len(api_keys)) if i not in invalid_keys] or list(range(len(api_keys)))
     random.shuffle(valid_indices)
@@ -1917,12 +2217,18 @@ def run_ai_analysis(
 
     start_time = time.time()
     # 全程只建立一次計時器 iframe，避免重試時反覆銷毀 DOM 節點
-    render_live_timer(timer_box, "正在分析衣物成分與永續資訊", elapsed_offset=0.0)
+    timer_label = (
+        "正在讀取商品網頁並分析成分與永續資訊"
+        if has_source_url and not image_bytes_list
+        else "正在分析衣物成分與永續資訊"
+    )
+    render_live_timer(timer_box, timer_label, elapsed_offset=0.0)
 
     full_text = ""
     is_truncated = False
     error_logs: list[str] = []
     last_was_auth_err = False
+    url_fetch_blocked = False
 
     def _check_max_tokens(resp_obj) -> bool:
         try:
@@ -1945,6 +2251,7 @@ def run_ai_analysis(
 
         client = get_genai_client(api_keys[k_idx], timeout_ms)
         attempt_truncated = False
+        attempt_url_statuses: list[tuple[str, str]] = []
         try:
             if use_stream:
                 chunks_buf: list[str] = []
@@ -1955,6 +2262,7 @@ def run_ai_analysis(
                 ):
                     if _check_max_tokens(chunk):
                         attempt_truncated = True
+                    _collect_url_statuses(chunk, attempt_url_statuses)
                     if not chunk.text:
                         continue
                     if not cleared_retry_hint:
@@ -1976,11 +2284,17 @@ def run_ai_analysis(
                     model=model_name, contents=user_contents, config=gen_config
                 )
                 attempt_truncated = _check_max_tokens(resp)
+                _collect_url_statuses(resp, attempt_url_statuses)
                 if resp and resp.text:
                     full_text = resp.text
 
             if not full_text:
                 raise RuntimeError("模型回傳空白內容")
+            if has_source_url and attempt_url_statuses and not any("SUCCESS" in st_val for _, st_val in attempt_url_statuses):
+                if not image_bytes_list and not has_claim_text:
+                    url_fetch_blocked = True
+                    full_text = ""
+                    break
             is_truncated = attempt_truncated
             break
         except Exception as e:
@@ -1992,6 +2306,20 @@ def run_ai_analysis(
             full_text = ""
 
     total_elapsed = time.time() - start_time
+    if url_fetch_blocked:
+        report_box.empty()
+        render_live_timer(
+            timer_box,
+            "此商品網頁於讀取時受到網站限制，已暫停分析",
+            elapsed_offset=total_elapsed,
+            stopped_error=True,
+        )
+        retry_box.warning(
+            "⚠️ 雖然前置連線正常，但 AI 實際讀取此網頁時遭到網站限制（或需登入驗證），為避免誤判已暫停分析。"
+            "請改點左下角 **＋** 上傳商品頁截圖，或複製賣場規格文字貼上！"
+        )
+        return None
+
     if full_text:
         clean_final = clean_report_text(full_text)
         if clean_final.count("**") % 2 == 1 and clean_final.rstrip().endswith("**"):
@@ -2002,7 +2330,13 @@ def run_ai_analysis(
         preview = clean_final[:150]
         dot = "🔴" if "🔴" in preview else ("🟡" if "🟡" in preview else ("🟢" if "🟢" in preview else "⚪"))
         default_tag = "網購規格快篩" if is_online_mode else "水洗標單獨體檢"
-        snippet = claim_text.strip()[:14] + ("…" if len(claim_text.strip()) > 14 else "") if claim_text.strip() else default_tag
+        if claim_text.strip():
+            raw_sn = claim_text.strip()
+        elif has_source_url:
+            raw_sn = " ".join(source_url_title.split()) or "🔗 網頁快篩"
+        else:
+            raw_sn = default_tag
+        snippet = raw_sn[:14] + ("…" if len(raw_sn) > 14 else "")
         return {
             "id": int(time.time() * 1000),
             "time": time.strftime("%H:%M:%S"),
@@ -2012,6 +2346,8 @@ def run_ai_analysis(
             "kb_text": retrieved_kb,
             "truncated": is_truncated,
             "is_online_mode": is_online_mode,
+            "source_url": source_url.strip(),
+            "source_url_title": source_url_title.strip(),
             "sustain_data": sustain_data,
         }
 
@@ -2042,6 +2378,9 @@ st.session_state.setdefault("use_kb_enabled", True)
 st.session_state.setdefault("auth_user", None)
 st.session_state.setdefault("cloud_history", [])
 st.session_state.setdefault("auth_feedback", None)
+st.session_state.setdefault("gw_url_input", "")
+st.session_state.setdefault("gw_url_check", None)
+st.session_state.setdefault("gw_url_clear_pending", False)
 
 KB_FILES, KB_CHUNKS_BY_FILE, KB_WARNINGS = load_local_knowledge_bases(
     KB_FOLDER, get_kb_signature(KB_FOLDER)
@@ -4189,16 +4528,34 @@ with nav_info:
 # --- 上方主舞台佔位區（報告結果／雙核心評分說明置於視覺主角位置；固定容器鍵與順序避免重繪錯位） ---
 stage_container = st.container(key="gw_main_stage")
 
-# --- 底部 Gemini 風格細長懸浮玻璃膠囊指令列（＋ 合併上傳／拍照、情境膠囊、單行文案與水波紋主按鈕） ---
+# --- 底部 Gemini 風格細長懸浮玻璃膠囊指令列（＋ 合併網址／上傳／拍照、情境膠囊、單行文案與水波紋主按鈕） ---
+if st.session_state.pop("gw_url_clear_pending", False):
+    st.session_state["gw_url_input"] = ""
+    st.session_state["gw_url_check"] = None
+
 cur_mode_val = st.session_state.get("gw_input_mode", "🏷️ 現場／已有衣服（拍水洗標）")
 is_online_preview = str(cur_mode_val).startswith("🛒")
 n_uploaded = len(st.session_state.get("unified_uploader") or [])
-plus_label = f"＋ {n_uploaded}" if n_uploaded else "＋"
+cur_url_raw = str(st.session_state.get("gw_url_input", "")).strip()
+cur_url_check = st.session_state.get("gw_url_check")
+url_check_matches = bool(
+    isinstance(cur_url_check, dict) and cur_url_raw and cur_url_check.get("raw_input") == cur_url_raw
+)
+url_is_ready = bool(url_check_matches and cur_url_check.get("ok"))
+
+if n_uploaded and url_is_ready:
+    plus_label = f"＋ {n_uploaded}🔗"
+elif n_uploaded:
+    plus_label = f"＋ {n_uploaded}"
+elif url_is_ready:
+    plus_label = "＋ 🔗"
+else:
+    plus_label = "＋"
 mode_label = "🛒 網購" if is_online_preview else "🏷️ 現場"
 
 with st.container(border=True, key="gw_bottom_dock"):
     st.markdown('<span class="gw-dock-anchor"></span>', unsafe_allow_html=True)
-    dock_plus, dock_mode, dock_text, dock_cta = st.columns([0.46, 0.78, 2.86, 0.9], vertical_alignment="center")
+    dock_plus, dock_mode, dock_text, dock_cta = st.columns([0.56, 0.76, 2.78, 0.90], vertical_alignment="center")
 
     with dock_mode:
         with st.popover(mode_label, use_container_width=True):
@@ -4215,6 +4572,48 @@ with st.container(border=True, key="gw_bottom_dock"):
 
     with dock_plus:
         with st.popover(plus_label, use_container_width=True):
+            st.markdown("##### 🔗 貼上商品網址（先檢測可否讀取）")
+            url_col, btn_col = st.columns([3.3, 1.1], vertical_alignment="center")
+            with url_col:
+                st.text_input(
+                    "商品網址",
+                    key="gw_url_input",
+                    placeholder="貼上品牌官網或商品頁連結 https://...",
+                    label_visibility="collapsed",
+                )
+            with btn_col:
+                verify_clicked = st.button("確認", key="gw_url_verify_btn", use_container_width=True)
+
+            if verify_clicked:
+                with st.spinner("正在檢測網址可否讀取..."):
+                    st.session_state["gw_url_check"] = check_url_readable_for_ai(
+                        st.session_state.get("gw_url_input", "")
+                    )
+                st.rerun()
+
+            latest_url_raw = str(st.session_state.get("gw_url_input", "")).strip()
+            latest_check = st.session_state.get("gw_url_check")
+            latest_matches = bool(
+                isinstance(latest_check, dict)
+                and (
+                    (latest_url_raw and latest_check.get("raw_input") == latest_url_raw)
+                    or (not latest_url_raw and latest_check.get("raw_input") == "" and latest_check.get("ok") is False)
+                )
+            )
+            if latest_matches:
+                if latest_check.get("ok"):
+                    display_name = latest_check.get("title") or latest_check.get("domain") or "商品網頁"
+                    st.success(f"✅ 網址可用（免截圖）｜{display_name}")
+                    st.caption("💡 分析時將由 AI 直接讀取此網頁完整內容（可再搭配下方補傳照片交叉核對）。")
+                    if st.button("🗑️ 移除網址", key="gw_url_clear_btn", use_container_width=True):
+                        st.session_state["gw_url_clear_pending"] = True
+                        st.rerun()
+                else:
+                    st.warning(f"⚠️ {latest_check.get('reason', '此網址無法自動讀取，請改用下方上傳截圖。')}")
+            elif latest_url_raw:
+                st.caption("👆 請點右側「確認」檢測網址是否可讀取（不會消耗分析額度）。")
+
+            st.divider()
             st.markdown("##### 📎 新增衣物照片")
             uploader_label = (
                 f"上傳賣場規格或宣稱截圖（最多 {MAX_IMAGES} 張）"
@@ -4251,9 +4650,9 @@ with st.container(border=True, key="gw_bottom_dock"):
 
     with dock_text:
         text_placeholder = (
-            "貼上賣場成分說明、產地或環保宣傳（可點左側 ＋ 上傳截圖）..."
+            "貼上賣場成分說明、產地或環保宣傳（點左側 ＋ 可貼網址或上傳截圖）..."
             if is_online_mode
-            else "選填品牌宣傳文案或環保宣言（可點左側 ＋ 上傳水洗標或現場拍照）..."
+            else "選填品牌宣傳文案或環保宣言（點左側 ＋ 可貼網址、上傳水洗標或拍照）..."
         )
         claim_text = st.text_input(
             "品牌宣傳文案或賣場規格",
@@ -4356,8 +4755,17 @@ with st.container(border=True, key="gw_left_hist_drawer"):
 
 with stage_container:
     if run_real_ai:
-        if not processed_images and not claim_text.strip():
-            st.warning("👇 請先在下方指令列上傳照片，或貼上賣場規格與宣傳文案再開始分析！")
+        verified_url = str(cur_url_check.get("url", "")).strip() if url_is_ready else ""
+        verified_url_title = str(cur_url_check.get("title", "")).strip() if url_is_ready else ""
+        verified_url_kb_hint = str(cur_url_check.get("kb_hint_text", "")).strip() if url_is_ready else ""
+
+        if not processed_images and not claim_text.strip() and not verified_url:
+            if url_check_matches and cur_url_check.get("ok") is False:
+                st.warning("⚠️ 目前貼上的網址無法自動讀取，請點左下角 **＋** 改上傳商品頁截圖，或複製賣場規格文字貼上！")
+            elif cur_url_raw:
+                st.warning("👆 您已貼上網址但尚未完成檢測！請先點左下角 **＋** 內的「確認」檢查能否讀取，再開始分析。")
+            else:
+                st.warning("👇 請先在左下角 **＋** 貼上商品網址／上傳照片，或貼上賣場規格與宣傳文案再開始分析！")
             if st.session_state["current_report"]:
                 render_report_dashboard(st.session_state["current_report"])
             else:
@@ -4365,8 +4773,10 @@ with stage_container:
         elif not API_KEYS:
             st.error("❌ 尚未在 `.env` 或雲端 Secrets 中設定有效的 `GEMINI_API_KEYS`。")
         else:
+            effective_online_mode = bool(is_online_mode or (verified_url and not processed_images))
+            kb_query_text = "\n".join(part for part in (claim_text.strip(), verified_url_kb_hint) if part)
             retrieved_kb = (
-                retrieve_relevant_kb_context(KB_CHUNKS_BY_FILE, claim_text)
+                retrieve_relevant_kb_context(KB_CHUNKS_BY_FILE, kb_query_text)
                 if use_kb and KB_FILES
                 else ""
             )
@@ -4376,7 +4786,9 @@ with stage_container:
                 image_bytes_list=processed_images,
                 claim_text=claim_text,
                 retrieved_kb=retrieved_kb,
-                is_online_mode=is_online_mode,
+                is_online_mode=effective_online_mode,
+                source_url=verified_url,
+                source_url_title=verified_url_title,
             )
             if result:
                 if auth_user and HAS_SUPABASE:
