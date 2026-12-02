@@ -266,10 +266,18 @@ def _read_secret_value(key_name: str) -> str:
     return ""
 
 
+@st.cache_data(show_spinner=False, max_entries=2)
+def _ensure_dotenv_loaded(env_mtime: float) -> bool:
+    """依 .env 修改時間快取載入環境變數，避免每次互動都重讀磁碟"""
+    if env_mtime > 0:
+        load_dotenv(override=True)
+    return True
+
+
 def load_supabase_config(env_mtime: float) -> tuple[str, str]:
     """讀取 Supabase URL 與密鑰（即時偵測 .env 與雲端 st.secrets，並自動標準化 /rest/v1 後綴）"""
     if env_mtime > 0:
-        load_dotenv(override=True)
+        _ensure_dotenv_loaded(env_mtime)
     raw_url = _read_secret_value("SUPABASE_URL")
     raw_key = _read_secret_value("SUPABASE_KEY")
     url = str(raw_url).strip().strip('"').strip("'").rstrip("/")
@@ -1595,6 +1603,10 @@ def render_env_impact_bars(sdata: dict) -> None:
     st.markdown("<div style='height:8px'></div>", unsafe_allow_html=True)
 
 
+_st_fragment = getattr(st, "fragment", lambda fn: fn)
+
+
+@_st_fragment
 def render_wear_longevity_calculator(record_id: int) -> None:
     """呈現單次穿著成本（CPW）與延長穿著壽命永續計算器"""
     with st.container(border=True):
@@ -1916,14 +1928,10 @@ def render_report_dashboard(record: dict) -> None:
         with tab3:
             render_env_impact_bars(sdata)
             st.markdown(sections.get(4, "（本報告未獨立切出漂綠查核段落，請切換至「完整報告」檢視）"))
-            with st.expander("📖 什麼是 🔴 高風險／🟡 中風險／🟢 低風險？（風險評級標準說明）"):
-                render_scoring_guide(compact=True)
         with tab4:
             st.markdown(sections.get(5, "（本報告未獨立切出洗護建議段落，請切換至「完整報告」檢視）"))
             render_wear_longevity_calculator(record["id"])
             render_taiwan_disposal_guide(kpi)
-            with st.expander("📖 什麼是 🔴 高風險／🟡 中風險／🟢 低風險？（風險評級標準說明）"):
-                render_scoring_guide(compact=True)
         with tab5:
             st.markdown(report_text)
             st.download_button(
@@ -1933,10 +1941,6 @@ def render_report_dashboard(record: dict) -> None:
                 mime="text/markdown",
                 use_container_width=True,
             )
-            with st.expander("📖 什麼是 🔴 高風險／🟡 中風險／🟢 低風險？（風險評級標準說明）"):
-                render_scoring_guide(compact=True)
-            with st.expander("📖 什麼是第一級／第二級／第三級？（混紡回收難度分級說明）"):
-                render_recycling_guide()
     else:
         render_env_impact_bars(sdata)
         st.markdown(report_text)
@@ -2700,8 +2704,6 @@ def build_about_overlay_html() -> str:
     )
 
 
-_about_html_json = json.dumps(build_about_overlay_html(), ensure_ascii=False).replace("</", "<\\/")
-
 # --- 建築質感磨砂玻璃 ＋ 游標聚光邊框 ＋ 真實游標追蹤水波紋 ＋ 零延遲純前端專題層 ---
 # 防止瀏覽器自動翻譯改寫文字節點導致 React removeChild 崩潰，並將互動引擎直接注入主視窗常駐環境，避免 Streamlit 重繪銷毀 iframe 導致動畫失效
 _PARENT_FX_HTML_TEMPLATE = """
@@ -2726,7 +2728,7 @@ _PARENT_FX_HTML_TEMPLATE = """
                 doc.head.appendChild(m);
             }
 
-            var TARGET_VERSION = 13;
+            var TARGET_VERSION = 14;
             if (win.__gwFxVersion === TARGET_VERSION) {
                 if (typeof win.__gwFxRefresh === "function") {
                     win.__gwFxRefresh();
@@ -2746,7 +2748,7 @@ _PARENT_FX_HTML_TEMPLATE = """
                 "use strict";
                 var win = window;
                 var doc = document;
-                win.__gwFxVersion = 13;
+                win.__gwFxVersion = 14;
 
                 var cleanups = [];
                 var on = function(target, type, fn, opts) {
@@ -2756,7 +2758,7 @@ _PARENT_FX_HTML_TEMPLATE = """
                     });
                 };
 
-                // 1. 游標手電筒聚光邊框（僅點亮滑鼠附近玻璃邊緣）
+                // 1. 游標手電筒聚光邊框（O(1) 僅更新當前懸停的單一卡片，避免全頁 getBoundingClientRect）
                 var spotlightRaf = null;
                 var lastMouseEvt = null;
                 on(doc, "mousemove", function(e) {
@@ -2765,26 +2767,29 @@ _PARENT_FX_HTML_TEMPLATE = """
                     spotlightRaf = win.requestAnimationFrame(function() {
                         spotlightRaf = null;
                         if (!lastMouseEvt) return;
-                        var cx = lastMouseEvt.clientX;
-                        var cy = lastMouseEvt.clientY;
-                        var cards = doc.querySelectorAll(".gw-spotlight");
-                        for (var i = 0; i < cards.length; i++) {
-                            var r = cards[i].getBoundingClientRect();
-                            if (cx >= r.left - 240 && cx <= r.right + 240 && cy >= r.top - 240 && cy <= r.bottom + 240) {
-                                cards[i].style.setProperty("--mx", (cx - r.left).toFixed(1) + "px");
-                                cards[i].style.setProperty("--my", (cy - r.top).toFixed(1) + "px");
-                            }
-                        }
+                        var t = lastMouseEvt.target;
+                        var card = t && t.closest ? t.closest(".gw-spotlight") : null;
+                        if (!card) return;
+                        var r = card.getBoundingClientRect();
+                        card.style.setProperty("--mx", (lastMouseEvt.clientX - r.left).toFixed(1) + "px");
+                        card.style.setProperty("--my", (lastMouseEvt.clientY - r.top).toFixed(1) + "px");
                     });
                 }, { passive: true });
 
-                // 2. 真實 2D 物理水波紋（掛於 document.body 外層，固定時間步長慢速柔和水波跟隨游標擴散）
+                // 2. 真實 2D 物理水波紋（重複利用 ImageData、快取按鈕座標並於隱藏分頁時停止運算）
                 var canvas = doc.getElementById("gw-water-ripple-canvas");
                 if (!canvas && doc.body) {
                     canvas = doc.createElement("canvas");
                     canvas.id = "gw-water-ripple-canvas";
                     canvas.style.cssText = "position:fixed;pointer-events:none;z-index:99999;border-radius:999px;opacity:0;transition:opacity 0.45s ease;mix-blend-mode:screen;";
                     doc.body.appendChild(canvas);
+                }
+                if (canvas) {
+                    cleanups.push(function() {
+                        if (canvas && canvas.parentNode) {
+                            canvas.parentNode.removeChild(canvas);
+                        }
+                    });
                 }
                 var ctx = canvas ? canvas.getContext("2d") : null;
                 var W = 110;
@@ -2793,26 +2798,47 @@ _PARENT_FX_HTML_TEMPLATE = """
                     canvas.width = W;
                     canvas.height = H;
                 }
+                var waveImg = ctx ? ctx.createImageData(W, H) : null;
 
                 var prev = new Float32Array(W * H);
                 var curr = new Float32Array(W * H);
                 var damping = 0.966;
                 var activeBtn = null;
+                var cachedBtnRect = null;
                 var hovering = false;
                 var waveRaf = null;
                 var lastStepTs = 0;
                 var STEP_MS = 32;
 
-                var syncCanvasRect = function() {
+                var syncCanvasRect = function(forceMeasure) {
                     if (!canvas || !activeBtn || !doc.contains(activeBtn)) return false;
-                    var r = activeBtn.getBoundingClientRect();
-                    if (r.width <= 0 || r.height <= 0) return false;
-                    canvas.style.left = r.left + "px";
-                    canvas.style.top = r.top + "px";
-                    canvas.style.width = r.width + "px";
-                    canvas.style.height = r.height + "px";
+                    if (forceMeasure || !cachedBtnRect) {
+                        var r = activeBtn.getBoundingClientRect();
+                        if (r.width <= 0 || r.height <= 0) {
+                            cachedBtnRect = null;
+                            return false;
+                        }
+                        cachedBtnRect = { left: r.left, top: r.top, width: r.width, height: r.height };
+                        var lPx = cachedBtnRect.left + "px";
+                        var tPx = cachedBtnRect.top + "px";
+                        var wPx = cachedBtnRect.width + "px";
+                        var hPx = cachedBtnRect.height + "px";
+                        if (canvas.style.left !== lPx) canvas.style.left = lPx;
+                        if (canvas.style.top !== tPx) canvas.style.top = tPx;
+                        if (canvas.style.width !== wPx) canvas.style.width = wPx;
+                        if (canvas.style.height !== hPx) canvas.style.height = hPx;
+                    }
                     return true;
                 };
+
+                var invalidateBtnRect = function() {
+                    cachedBtnRect = null;
+                    if (activeBtn && (hovering || waveRaf)) {
+                        syncCanvasRect(true);
+                    }
+                };
+                on(win, "scroll", invalidateBtnRect, { capture: true, passive: true });
+                on(win, "resize", invalidateBtnRect, { passive: true });
 
                 var dropWave = function(cx, cy, radius, strength) {
                     var ix = Math.floor(cx);
@@ -2832,10 +2858,19 @@ _PARENT_FX_HTML_TEMPLATE = """
                 };
 
                 var stepWave = function(ts) {
-                    if (!ctx) return;
-                    if (activeBtn && !syncCanvasRect()) {
+                    if (!ctx || !waveImg) return;
+                    if (doc.hidden) {
+                        hovering = false;
+                        ctx.clearRect(0, 0, W, H);
+                        if (canvas && canvas.style.opacity !== "0") canvas.style.opacity = "0";
+                        lastStepTs = 0;
+                        waveRaf = null;
+                        return;
+                    }
+                    if (activeBtn && !doc.contains(activeBtn)) {
                         hovering = false;
                         activeBtn = null;
+                        cachedBtnRect = null;
                     }
                     if (ts && lastStepTs && (ts - lastStepTs < STEP_MS)) {
                         if ((hovering || activeBtn) && waveRaf !== null) {
@@ -2845,8 +2880,7 @@ _PARENT_FX_HTML_TEMPLATE = """
                     }
                     lastStepTs = ts || win.performance.now();
 
-                    var img = ctx.createImageData(W, H);
-                    var data = img.data;
+                    var data = waveImg.data;
                     var energy = 0;
 
                     for (var y = 1; y < H - 1; y++) {
@@ -2873,7 +2907,7 @@ _PARENT_FX_HTML_TEMPLATE = """
                     var tmp = prev;
                     prev = curr;
                     curr = tmp;
-                    ctx.putImageData(img, 0, 0);
+                    ctx.putImageData(waveImg, 0, 0);
 
                     if ((hovering || energy > 0.08) && activeBtn) {
                         waveRaf = win.requestAnimationFrame(stepWave);
@@ -2891,15 +2925,16 @@ _PARENT_FX_HTML_TEMPLATE = """
                 };
 
                 var lastRippleTs = 0;
-                var triggerFromEvent = function(btn, e, strength) {
-                    if (!canvas || !ctx) return;
+                var triggerFromEvent = function(btn, e, strength, forceMeasure) {
+                    if (!canvas || !ctx || doc.hidden) return;
+                    var changedBtn = activeBtn !== btn;
                     activeBtn = btn;
-                    if (!syncCanvasRect()) return;
-                    var r = btn.getBoundingClientRect();
+                    if (!syncCanvasRect(forceMeasure || changedBtn || !cachedBtnRect)) return;
+                    var r = cachedBtnRect;
                     var cx = ((e.clientX - r.left) / Math.max(1, r.width)) * W;
                     var cy = ((e.clientY - r.top) / Math.max(1, r.height)) * H;
                     dropWave(cx, cy, 6, strength);
-                    canvas.style.opacity = "1";
+                    if (canvas.style.opacity !== "1") canvas.style.opacity = "1";
                     if (!waveRaf) waveRaf = win.requestAnimationFrame(stepWave);
                 };
 
@@ -2908,7 +2943,7 @@ _PARENT_FX_HTML_TEMPLATE = """
                     if (!btn) return;
                     hovering = true;
                     lastRippleTs = win.performance.now();
-                    triggerFromEvent(btn, e, 0.95);
+                    triggerFromEvent(btn, e, 0.95, true);
                 }, { passive: true });
 
                 var handleBtnMove = function(e) {
@@ -2918,13 +2953,12 @@ _PARENT_FX_HTML_TEMPLATE = """
                         if (now - lastRippleTs < 42) return;
                         lastRippleTs = now;
                         hovering = true;
-                        triggerFromEvent(btn, e, 0.42);
+                        triggerFromEvent(btn, e, 0.42, false);
                     } else if (hovering) {
                         hovering = false;
                     }
                 };
                 on(doc, "pointermove", handleBtnMove, { passive: true });
-                on(doc, "mousemove", handleBtnMove, { passive: true });
 
                 on(doc, "pointerout", function(e) {
                     var btn = findPrimaryBtn(e.target);
@@ -3021,17 +3055,19 @@ _PARENT_FX_HTML_TEMPLATE = """
 
                     var maxScroll = track.scrollWidth - track.clientWidth;
                     if (maxScroll <= 2) {
-                        bar.style.display = "none";
+                        if (bar.style.display !== "none") bar.style.display = "none";
                         return;
                     }
-                    bar.style.display = "flex";
+                    if (bar.style.display !== "flex") bar.style.display = "flex";
                     var railW = rail.clientWidth;
                     if (railW <= 0) return;
                     var thumbW = Math.max(48, Math.round(railW * (track.clientWidth / track.scrollWidth)));
                     var maxLeft = Math.max(0, railW - thumbW);
                     var left = Math.round((track.scrollLeft / maxScroll) * maxLeft);
-                    thumb.style.width = thumbW + "px";
-                    thumb.style.left = left + "px";
+                    var wPx = thumbW + "px";
+                    var lPx = left + "px";
+                    if (thumb.style.width !== wPx) thumb.style.width = wPx;
+                    if (thumb.style.left !== lPx) thumb.style.left = lPx;
                 };
 
                 var bindUniTracks = function() {
@@ -3120,8 +3156,6 @@ _PARENT_FX_HTML_TEMPLATE = """
                     dragState.track.scrollLeft = (targetLeft / dragState.maxLeft) * dragState.maxScroll;
                 };
                 on(win, "pointermove", moveDrag, { passive: true });
-                on(doc, "pointermove", moveDrag, { passive: true });
-                on(win, "mousemove", moveDrag, { passive: true });
 
                 var endDrag = function() {
                     if (!dragState) return;
@@ -3135,88 +3169,16 @@ _PARENT_FX_HTML_TEMPLATE = """
                     dragState = null;
                 };
                 on(win, "pointerup", endDrag, { passive: true });
-                on(doc, "pointerup", endDrag, { passive: true });
-                on(win, "mouseup", endDrag, { passive: true });
                 on(win, "pointercancel", endDrag, { passive: true });
                 on(win, "blur", endDrag, { passive: true });
 
-                // 右上角 Gemini 式動態暖黃光霧畫布（純暖黃／香檳金／暖白光暈，低解析度雙重平滑濾鏡呈現有機呼吸流動）
-                var mistRaf = 0;
+                // 清理舊版 v13 遺留的動態光霧畫布（改由純 CSS 靜態漸層提供暖黃光霧，大幅降低 GPU/RAM 負載）
                 var oldMistCanvas = doc.getElementById("gw-warm-mist-canvas");
                 if (oldMistCanvas && oldMistCanvas.parentNode) {
                     oldMistCanvas.parentNode.removeChild(oldMistCanvas);
                 }
-                if (doc.body) {
-                    var mistCanvas = doc.createElement("canvas");
-                    mistCanvas.id = "gw-warm-mist-canvas";
-                    var MW = 320;
-                    var MH = 180;
-                    mistCanvas.width = MW;
-                    mistCanvas.height = MH;
-                    mistCanvas.style.cssText =
-                        "position:fixed;inset:0;width:100vw;height:100vh;" +
-                        "pointer-events:none;z-index:0;filter:blur(36px);" +
-                        "transform:scale(1.12);transform-origin:78% 18%;";
-                    doc.body.insertBefore(mistCanvas, doc.body.firstChild);
-                    cleanups.push(function() {
-                        if (mistCanvas && mistCanvas.parentNode) {
-                            mistCanvas.parentNode.removeChild(mistCanvas);
-                        }
-                    });
 
-                    var mCtx = mistCanvas.getContext("2d");
-                    var mistClouds = [
-                        { bx: 0.78, by: 0.14, ax1: 0.085, ax2: 0.038, ay1: 0.065, ay2: 0.032, fx1: 0.00046, fx2: 0.00079, fy1: 0.00053, fy2: 0.00091, br: 0.34, rAmp: 0.055, fr: 0.00062, ba: 0.78, aAmp: 0.16, fa: 0.00068, sxAmp: 0.14, syAmp: 0.11, fMorph: 0.00049, ph: 0.0, c0: "255,226,144", c1: "255,214,116" },
-                        { bx: 0.65, by: 0.22, ax1: 0.095, ax2: 0.042, ay1: 0.075, ay2: 0.028, fx1: 0.00039, fx2: 0.00067, fy1: 0.00044, fy2: 0.00083, br: 0.30, rAmp: 0.048, fr: 0.00055, ba: 0.66, aAmp: 0.15, fa: 0.00074, sxAmp: 0.16, syAmp: 0.12, fMorph: 0.00057, ph: 1.9, c0: "255,241,196", c1: "255,228,160" },
-                        { bx: 0.87, by: 0.26, ax1: 0.072, ax2: 0.034, ay1: 0.082, ay2: 0.035, fx1: 0.00052, fx2: 0.00088, fy1: 0.00041, fy2: 0.00072, br: 0.27, rAmp: 0.052, fr: 0.00071, ba: 0.62, aAmp: 0.17, fa: 0.00059, sxAmp: 0.13, syAmp: 0.15, fMorph: 0.00063, ph: 3.7, c0: "252,212,118", c1: "245,198,98" },
-                        { bx: 0.72, by: 0.09, ax1: 0.088, ax2: 0.031, ay1: 0.054, ay2: 0.026, fx1: 0.00043, fx2: 0.00076, fy1: 0.00058, fy2: 0.00095, br: 0.25, rAmp: 0.044, fr: 0.00064, ba: 0.68, aAmp: 0.14, fa: 0.00081, sxAmp: 0.15, syAmp: 0.10, fMorph: 0.00051, ph: 5.1, c0: "255,246,216", c1: "255,232,172" }
-                    ];
-
-                    var renderMistFrame = function(ts) {
-                        if (!mCtx) return;
-                        mCtx.clearRect(0, 0, MW, MH);
-                        for (var k = 0; k < mistClouds.length; k++) {
-                            var c = mistClouds[k];
-                            var cx = (c.bx + c.ax1 * Math.sin(ts * c.fx1 + c.ph) + c.ax2 * Math.cos(ts * c.fx2 + c.ph * 1.37)) * MW;
-                            var cy = (c.by + c.ay1 * Math.cos(ts * c.fy1 + c.ph * 0.83) + c.ay2 * Math.sin(ts * c.fy2 + c.ph * 1.71)) * MH;
-                            var rad = (c.br + c.rAmp * Math.sin(ts * c.fr + c.ph * 1.19)) * MW;
-                            var alpha = Math.max(0.18, Math.min(0.95, c.ba + c.aAmp * Math.sin(ts * c.fa + c.ph * 1.43)));
-                            var sx = 1 + c.sxAmp * Math.sin(ts * c.fMorph + c.ph);
-                            var sy = 1 + c.syAmp * Math.cos(ts * c.fMorph * 1.13 + c.ph);
-
-                            mCtx.save();
-                            mCtx.translate(cx, cy);
-                            mCtx.scale(sx, sy);
-                            var grad = mCtx.createRadialGradient(0, 0, 0, 0, 0, rad);
-                            grad.addColorStop(0.0, "rgba(" + c.c0 + "," + alpha.toFixed(3) + ")");
-                            grad.addColorStop(0.46, "rgba(" + c.c1 + "," + (alpha * 0.44).toFixed(3) + ")");
-                            grad.addColorStop(1.0, "rgba(" + c.c1 + ",0)");
-                            mCtx.fillStyle = grad;
-                            mCtx.beginPath();
-                            mCtx.arc(0, 0, rad, 0, Math.PI * 2);
-                            mCtx.fill();
-                            mCtx.restore();
-                        }
-                    };
-
-                    var reduceMotion = win.matchMedia && win.matchMedia("(prefers-reduced-motion: reduce)").matches;
-                    renderMistFrame(0);
-                    if (!reduceMotion) {
-                        var MIST_MS = 38;
-                        var lastMistTick = 0;
-                        var tickMist = function(now) {
-                            if (!mistCanvas.parentNode) return;
-                            if (!lastMistTick || now - lastMistTick >= MIST_MS) {
-                                lastMistTick = now;
-                                renderMistFrame(now);
-                            }
-                            mistRaf = win.requestAnimationFrame(tickMist);
-                        };
-                        mistRaf = win.requestAnimationFrame(tickMist);
-                    }
-                }
-
-                // 零延遲純前端 GPU 常駐專題覆蓋層（點擊簡介 0ms 滑順開啟、無伺服器重繪卡頓 ＋ 滾動逐項進場）
+                // 零延遲純前端 GPU 常駐專題覆蓋層（延遲掛載 DOM 節點，點擊簡介才寫入 innerHTML，省下常駐記憶體）
                 var oldVeil = doc.getElementById("gw-page-transition-veil");
                 if (oldVeil && oldVeil.parentNode) {
                     oldVeil.parentNode.removeChild(oldVeil);
@@ -3230,13 +3192,13 @@ _PARENT_FX_HTML_TEMPLATE = """
                 }
 
                 var overlay = null;
+                var aboutMounted = false;
                 if (doc.body) {
                     overlay = doc.createElement("div");
                     overlay.id = "gw-about-overlay";
                     overlay.className = "notranslate";
                     overlay.setAttribute("translate", "no");
                     overlay.setAttribute("aria-hidden", "true");
-                    overlay.innerHTML = aboutHtml || "";
                     doc.body.appendChild(overlay);
                     cleanups.push(function() {
                         if (doc.body) doc.body.classList.remove("gw-about-open");
@@ -3246,6 +3208,7 @@ _PARENT_FX_HTML_TEMPLATE = """
                     });
                 }
 
+                var reduceMotion = win.matchMedia && win.matchMedia("(prefers-reduced-motion: reduce)").matches;
                 var revealRaf = 0;
                 var openCheckTimer = 0;
                 var revealObs = null;
@@ -3337,6 +3300,10 @@ _PARENT_FX_HTML_TEMPLATE = """
 
                 var openAbout = function() {
                     if (!overlay || !doc.body) return;
+                    if (!aboutMounted) {
+                        overlay.innerHTML = aboutHtml || "";
+                        aboutMounted = true;
+                    }
                     overlay.scrollTop = 0;
                     if (!reduceMotion) {
                         armAboutReveals();
@@ -3412,8 +3379,13 @@ _PARENT_FX_HTML_TEMPLATE = """
                 };
                 refreshAll();
 
+                var obsRaf = 0;
                 var domObs = new win.MutationObserver(function() {
-                    refreshAll();
+                    if (obsRaf) return;
+                    obsRaf = win.requestAnimationFrame(function() {
+                        obsRaf = 0;
+                        refreshAll();
+                    });
                 });
                 if (doc.body) {
                     domObs.observe(doc.body, { childList: true, subtree: true });
@@ -3423,8 +3395,8 @@ _PARENT_FX_HTML_TEMPLATE = """
                 win.__gwFxCleanup = function() {
                     if (spotlightRaf) win.cancelAnimationFrame(spotlightRaf);
                     if (waveRaf) win.cancelAnimationFrame(waveRaf);
-                    if (mistRaf) win.cancelAnimationFrame(mistRaf);
                     if (revealRaf) win.cancelAnimationFrame(revealRaf);
+                    if (obsRaf) win.cancelAnimationFrame(obsRaf);
                     if (openCheckTimer) win.clearTimeout(openCheckTimer);
                     if (histTrackTimer) win.clearTimeout(histTrackTimer);
                     if (doc.body) doc.body.classList.remove("gw-hist-open");
@@ -3445,17 +3417,37 @@ _PARENT_FX_HTML_TEMPLATE = """
     })();
     </script>
     """
-components.html(
-    _PARENT_FX_HTML_TEMPLATE.replace("__ABOUT_HTML_JSON__", _about_html_json),
-    height=0,
+_PARENT_FX_REFRESH_HTML = (
+    "<script>try{if(window.parent&&typeof window.parent.__gwFxRefresh==='function')"
+    "{window.parent.__gwFxRefresh();}}catch(e){}</script>"
 )
+
+
+@st.cache_data(show_spinner=False, max_entries=2)
+def _get_parent_fx_boot_html() -> str:
+    """快取前端互動引擎啟動腳本與專題頁 JSON，避免每次 rerun 重複序列化"""
+    about_html_json = json.dumps(build_about_overlay_html(), ensure_ascii=False).replace("</", "<\\/")
+    return _PARENT_FX_HTML_TEMPLATE.replace("__ABOUT_HTML_JSON__", about_html_json)
+
+
+if st.session_state.get("_gw_fx_booted_v") != 14:
+    components.html(_get_parent_fx_boot_html(), height=0)
+    st.session_state["_gw_fx_booted_v"] = 14
+else:
+    components.html(_PARENT_FX_REFRESH_HTML, height=0)
 st.markdown(
     """<style>
 :root{color-scheme:light}
 html,body{
-  background:radial-gradient(640px 640px at 6% 30%,rgba(56,65,74,.14),transparent 62%),
-             linear-gradient(135deg,#D8DDE2 0%,#E3DFD9 48%,#CDD3DA 100%)!important;
-  background-attachment:fixed!important;
+  background:linear-gradient(135deg,#D8DDE2 0%,#E3DFD9 48%,#CDD3DA 100%)!important;
+}
+body::before{
+  content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:
+    radial-gradient(46vw 42vh at 78% 14%,rgba(255,226,144,.40),transparent 70%),
+    radial-gradient(40vw 36vh at 66% 22%,rgba(255,241,196,.36),transparent 68%),
+    radial-gradient(36vw 34vh at 87% 26%,rgba(252,212,118,.30),transparent 72%),
+    radial-gradient(640px 640px at 6% 30%,rgba(56,65,74,.14),transparent 62%);
 }
 .stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"],section.main{
   background:transparent!important;
@@ -3490,7 +3482,7 @@ section[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!i
 .top-nav-anchor{display:none}
 [data-testid="stHorizontalBlock"]:has(.top-nav-anchor){
   background:rgba(92,102,114,.84);
-  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
   border:1px solid rgba(255,255,255,.24);
   border-radius:16px;
   padding:.78rem 1.25rem!important;
@@ -3567,14 +3559,13 @@ section[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!i
 /* 游標聚光多層建築灰磨砂玻璃卡片（冷鴿灰 × 暖石灰交錯 ＋ 建築暖黃光游標聚光） */
 .gw-spotlight{
   position:relative;overflow:hidden;
-  background:rgba(242,243,245,.82)!important;
-  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  background:rgba(244,245,247,.90)!important;
   border:1px solid rgba(42,49,56,.11)!important;
   transition:border-color .22s ease,transform .18s ease;
   box-shadow:0 8px 24px rgba(34,40,48,.07);
 }
 .h-deck-panel:nth-child(even){
-  background:rgba(235,231,224,.84)!important;
+  background:rgba(238,234,227,.92)!important;
 }
 .gw-spotlight::before{
   content:"";position:absolute;inset:0;border-radius:inherit;padding:1.5px;
@@ -3698,14 +3689,15 @@ section[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!i
 @keyframes gwStarSparkle{
   0%,100%{
     transform:scale(1);
-    filter:drop-shadow(0 0 3px rgba(255,212,72,.82)) drop-shadow(0 0 8px rgba(245,176,18,.52));
+    opacity:.86;
   }
   50%{
-    transform:scale(1.11);
-    filter:drop-shadow(0 0 6px rgba(255,244,176,.98)) drop-shadow(0 0 14px rgba(250,192,28,.82));
+    transform:scale(1.10);
+    opacity:1;
   }
 }
 .gw-star.is-filled.is-radiant{
+  filter:drop-shadow(0 0 4px rgba(245,180,24,.65));
   animation:gwStarSparkle 2.4s ease-in-out infinite;
   animation-delay:calc(var(--si, 0) * 140ms);
   transform-origin:center;
@@ -3887,7 +3879,7 @@ section[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!i
 .gw-dock-anchor{display:none}
 .st-key-gw_bottom_dock,.gw-fixed-dock{
   background:rgba(241,238,233,.93)!important;
-  backdrop-filter:blur(24px)!important;-webkit-backdrop-filter:blur(24px)!important;
+  backdrop-filter:blur(10px)!important;-webkit-backdrop-filter:blur(10px)!important;
   border:1px solid rgba(42,49,56,.15)!important;
   border-radius:999px!important;
   padding:.35rem .55rem!important;
@@ -3923,19 +3915,18 @@ section[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!i
   margin:0!important;padding:.92rem .8rem 1.05rem!important;
   border-radius:20px!important;
   background:rgba(241,238,233,.92)!important;
-  backdrop-filter:blur(24px)!important;-webkit-backdrop-filter:blur(24px)!important;
   border:1px solid rgba(255,255,255,.60)!important;
   box-shadow:0 22px 52px rgba(34,40,48,.18),0 6px 16px rgba(34,40,48,.08),inset 0 1px 0 rgba(255,252,244,.95)!important;
   overflow-y:auto!important;overflow-x:hidden!important;
   scrollbar-width:thin;scrollbar-color:rgba(75,99,96,.42) transparent;
   opacity:0!important;visibility:hidden!important;pointer-events:none!important;
   transform:translate3d(-308px,0,0) scale(.98)!important;
-  will-change:transform,opacity;
   transition:transform .36s cubic-bezier(.16,1,.3,1),opacity .26s ease,visibility 0s linear .36s!important;
 }
 body.gw-hist-open .st-key-gw_left_hist_drawer,
 body.gw-hist-open .gw-hist-drawer{
   opacity:1!important;visibility:visible!important;pointer-events:auto!important;
+  backdrop-filter:blur(12px)!important;-webkit-backdrop-filter:blur(12px)!important;
   transform:translate3d(0,0,0) scale(1)!important;
   transition:transform .36s cubic-bezier(.16,1,.3,1),opacity .26s ease,visibility 0s linear 0s!important;
 }
@@ -4110,7 +4101,6 @@ body.gw-hist-open .gw-hist-drawer{
   border-radius:999px;
   background:rgba(255,253,249,.72);
   border:1px solid rgba(42,49,56,.15);
-  backdrop-filter:blur(12px);
 }
 .stButton > button[kind="primary"],[data-testid="stBaseButton-primary"]{
   position:relative;overflow:hidden;
@@ -4223,8 +4213,7 @@ body.gw-hist-open .gw-hist-drawer{
 }
 .ab-layer-front{
   position:relative;z-index:2;width:82%;margin-left:auto;margin-top:-172px;
-  background:rgba(248,247,244,.94)!important;
-  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  background:rgba(248,247,244,.96)!important;
   border:1px solid rgba(42,49,56,.15)!important;border-radius:14px;
   padding:1.05rem 1.15rem 1.25rem;
   box-shadow:0 22px 48px rgba(26,32,38,.14),0 3px 10px rgba(26,32,38,.06);
@@ -4328,7 +4317,6 @@ body.gw-hist-open .gw-hist-drawer{
 .ab-cta-btn-ring{
   display:inline-block;padding:4px;border-radius:999px;
   background:rgba(255,253,249,.72);border:1px solid rgba(42,49,56,.15);
-  backdrop-filter:blur(12px);
 }
 .ab-cta-btn{
   border:none;border-radius:999px;padding:.72rem 1.85rem;
@@ -4366,26 +4354,24 @@ body.gw-about-open #gw-about-overlay{
 .ab-overlay-nav{
   display:flex;align-items:center;justify-content:space-between;gap:1.1rem;flex-wrap:wrap;
   background:rgba(92,102,114,.84);
-  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
   border:1px solid rgba(255,255,255,.24);border-radius:16px;
   padding:.78rem 1.25rem;margin-bottom:1.15rem;
   box-shadow:0 8px 24px rgba(34,40,48,.12),inset 0 -1px 0 rgba(255,236,194,.42);
 }
 
 .ab-rv-armed{
-  opacity:0;transform:translate3d(0,24px,0);filter:blur(4px);
-  will-change:opacity,transform,filter;
+  opacity:0;transform:translate3d(0,24px,0);
 }
 .ab-rv-armed.ab-rv-left{transform:translate3d(-18px,18px,0)}
 .ab-rv-armed.ab-rv-right{transform:translate3d(18px,18px,0)}
 .ab-rv-armed.ab-rv-back{transform:translate3d(-14px,26px,0) scale(.975)}
 .ab-rv-armed.ab-rv-front{transform:translate3d(16px,34px,0) scale(.965)}
 .ab-rv-armed.ab-rv-in{
-  opacity:1;transform:none;filter:blur(0);
+  opacity:1;transform:none;
   transition:
     opacity .68s cubic-bezier(.16,1,.3,1) var(--ab-delay,0ms),
-    transform .74s cubic-bezier(.16,1,.3,1) var(--ab-delay,0ms),
-    filter .62s ease var(--ab-delay,0ms);
+    transform .74s cubic-bezier(.16,1,.3,1) var(--ab-delay,0ms);
 }
 @media (prefers-reduced-motion:reduce){
   #root,#gw-about-overlay,.st-key-gw_left_hist_drawer,.gw-hist-drawer,.st-key-gw_bottom_dock,.gw-fixed-dock,.block-container{transition:none!important}
@@ -4399,6 +4385,28 @@ body.gw-about-open #gw-about-overlay{
     unsafe_allow_html=True,
 )
 # --- 頂部懸浮玻璃導覽列（整合知識庫開關、雲端帳號與純前端簡介頁） ---
+def _cb_logout() -> None:
+    """登出雲端帳號回呼（避免按鈕觸發後再二次 st.rerun）"""
+    cur_rep = st.session_state.get("current_report")
+    if isinstance(cur_rep, dict) and cur_rep.get("cloud_db_id"):
+        st.session_state["current_report"] = None
+    st.session_state["auth_user"] = None
+    st.session_state["cloud_history"] = []
+    st.session_state["auth_feedback"] = "已登出帳號，回到免登入訪客模式。"
+
+
+def _cb_clear_url() -> None:
+    """清除商品網址與檢測結果回呼"""
+    st.session_state["gw_url_input"] = ""
+    st.session_state["gw_url_check"] = None
+    st.session_state["gw_url_clear_pending"] = False
+
+
+def _cb_select_report(rec: dict) -> None:
+    """切換目前檢視的檢驗報告回呼"""
+    st.session_state["current_report"] = rec
+
+
 auth_user: str | None = st.session_state.get("auth_user")
 cloud_history: list[dict] = st.session_state.get("cloud_history", [])
 active_history = cloud_history if auth_user else scan_history
@@ -4464,14 +4472,7 @@ with nav_acc:
                 f'<button type="button" class="gw-pop-hist-btn" data-gw-open-hist="1">🕘 紀錄 ({len(cloud_history)})</button>',
                 unsafe_allow_html=True,
             )
-            if st.button("🚪 登出帳號", key="acc_logout_btn", use_container_width=True):
-                cur_rep = st.session_state.get("current_report")
-                if isinstance(cur_rep, dict) and cur_rep.get("cloud_db_id"):
-                    st.session_state["current_report"] = None
-                st.session_state["auth_user"] = None
-                st.session_state["cloud_history"] = []
-                st.session_state["auth_feedback"] = "已登出帳號，回到免登入訪客模式。"
-                st.rerun()
+            st.button("🚪 登出帳號", key="acc_logout_btn", use_container_width=True, on_click=_cb_logout)
         else:
             st.caption("免綁定 Google／信箱！隨便自創代號與密碼，跨裝置永久同步檢驗報告（絕不儲存照片）。")
             auth_mode = st.radio(
@@ -4605,9 +4606,7 @@ with st.container(border=True, key="gw_bottom_dock"):
                     display_name = latest_check.get("title") or latest_check.get("domain") or "商品網頁"
                     st.success(f"✅ 網址可用（免截圖）｜{display_name}")
                     st.caption("💡 分析時將由 AI 直接讀取此網頁完整內容（可再搭配下方補傳照片交叉核對）。")
-                    if st.button("🗑️ 移除網址", key="gw_url_clear_btn", use_container_width=True):
-                        st.session_state["gw_url_clear_pending"] = True
-                        st.rerun()
+                    st.button("🗑️ 移除網址", key="gw_url_clear_btn", use_container_width=True, on_click=_cb_clear_url)
                 else:
                     st.warning(f"⚠️ {latest_check.get('reason', '此網址無法自動讀取，請改用下方上傳截圖。')}")
             elif latest_url_raw:
@@ -4718,13 +4717,13 @@ with st.container(border=True, key="gw_left_hist_drawer"):
                 if auth_user and rec.get("cloud_db_id"):
                     h_load, h_del = st.columns([4.1, 1.0], vertical_alignment="center")
                     with h_load:
-                        if st.button(
+                        st.button(
                             row_label,
                             key=f"cloud_hist_{rec['cloud_db_id']}_{idx}",
                             use_container_width=True,
-                        ):
-                            st.session_state["current_report"] = rec
-                            st.rerun()
+                            on_click=_cb_select_report,
+                            args=(rec,),
+                        )
                     with h_del:
                         if st.button("🗑️", key=f"cloud_del_{rec['cloud_db_id']}_{idx}", help="刪除此筆雲端紀錄", use_container_width=True):
                             del_ok, del_err = delete_cloud_record(
@@ -4739,13 +4738,13 @@ with st.container(border=True, key="gw_left_hist_drawer"):
                             else:
                                 st.error(del_err)
                 else:
-                    if st.button(
+                    st.button(
                         row_label,
                         key=f"hist_{rec['id']}_{idx}",
                         use_container_width=True,
-                    ):
-                        st.session_state["current_report"] = rec
-                        st.rerun()
+                        on_click=_cb_select_report,
+                        args=(rec,),
+                    )
     else:
         st.caption(
             "這個帳號目前還沒有雲端紀錄；送出分析後就會自動永久存檔。"
