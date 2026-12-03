@@ -28,7 +28,7 @@ import streamlit.components.v1 as components
 
 # --- 核心常數設定 ---
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-MODELS_TO_TRY = ("gemini-3.5-flash", "gemini-3.8-flash")
+MODELS_TO_TRY = ("gemini-3.8-flash", "gemini-3.5-flash")
 THINKING_BUDGET = -1  # -1 表示自動思考模式（由模型依圖文複雜度動態決定）
 MAX_OUTPUT_TOKENS = 8192  # 預留自動思考與完整白話報告空間，避免最後一區被思考耗盡截斷
 KB_FOLDER = os.path.join(BASE_DIR, "kb_docs")
