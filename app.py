@@ -227,23 +227,6 @@ st.set_page_config(
 
 
 # --- 設定、連線與影像快取工具 ---
-@st.cache_data(show_spinner=False, max_entries=4)
-def load_api_keys(env_mtime: float) -> tuple[str, ...]:
-    """優先讀取本機 .env，若部署至 Streamlit Cloud 則自動讀取 st.secrets（依 .env 修改時間快取）"""
-    load_dotenv(override=True)
-    raw = os.getenv("GEMINI_API_KEYS") or os.getenv("GEMINI_API_KEY") or ""
-    if not raw:
-        try:
-            raw = st.secrets.get("GEMINI_API_KEYS") or st.secrets.get("GEMINI_API_KEY") or ""
-        except Exception:
-            raw = ""
-    return tuple(
-        k.strip()
-        for k in str(raw).split(",")
-        if k.strip() and k.strip() != "你的API_Key貼在這裡"
-    )
-
-
 def _read_secret_value(key_name: str) -> str:
     """從環境變數或 st.secrets（含大小寫與常見區塊）讀取設定值，避免雲端動態更新 Secrets 時被快取鎖死"""
     val = os.getenv(key_name) or os.getenv(key_name.lower()) or ""
@@ -272,6 +255,18 @@ def _ensure_dotenv_loaded(env_mtime: float) -> bool:
     if env_mtime > 0:
         load_dotenv(override=True)
     return True
+
+
+def load_api_keys(env_mtime: float) -> tuple[str, ...]:
+    """即時讀取本機 .env 或雲端 st.secrets（不快取空白或舊金鑰，避免更新 Secrets 後被鎖死）"""
+    if env_mtime > 0:
+        _ensure_dotenv_loaded(env_mtime)
+    raw = _read_secret_value("GEMINI_API_KEYS") or _read_secret_value("GEMINI_API_KEY") or ""
+    return tuple(
+        k.strip().strip('"').strip("'")
+        for k in str(raw).split(",")
+        if k.strip().strip('"').strip("'") and "你的API_Key" not in k
+    )
 
 
 def load_supabase_config(env_mtime: float) -> tuple[str, str]:
@@ -2249,9 +2244,9 @@ def run_ai_analysis(
         if k_idx in invalid_keys:
             continue
         if attempt_idx > 1:
-            retry_box.caption(f"⏳ 目前免費節點較忙碌，正在切換備援通道重試（第 {attempt_idx} / {len(attempt_plan)} 順位）...")
+            retry_box.caption(f"⏳ 目前伺服器尖峰較忙碌，正在自動切換備援通道重試（第 {attempt_idx} / {len(attempt_plan)} 順位）...")
             if not last_was_auth_err:
-                time.sleep(0.8)
+                time.sleep(min(3.0, 1.2 * (attempt_idx - 1)))
 
         client = get_genai_client(api_keys[k_idx], timeout_ms)
         attempt_truncated = False
@@ -2362,7 +2357,7 @@ def run_ai_analysis(
         elapsed_offset=total_elapsed,
         stopped_error=True,
     )
-    retry_box.caption("💡 提示：免費版 API 尖峰時段偶爾會排隊逾時，建議稍等幾秒再試一次。")
+    retry_box.caption("💡 提示：目前 AI 伺服器尖峰流量較高，請稍等幾秒再試一次；若剛更新雲端設定，建議按右下角 Manage app → Reboot app 重啟生效。")
     if error_logs:
         with st.expander("ℹ️ 查看錯誤詳情"):
             st.markdown("\n".join(f"- {err}" for err in error_logs))
@@ -2375,6 +2370,10 @@ env_mtime = os.path.getmtime(env_path) if os.path.exists(env_path) else 0.0
 API_KEYS = load_api_keys(env_mtime)
 SUPABASE_URL, SUPABASE_KEY = load_supabase_config(env_mtime)
 HAS_SUPABASE = bool(SUPABASE_URL and SUPABASE_KEY)
+api_keys_sig = hashlib.sha256(",".join(API_KEYS).encode("utf-8")).hexdigest()[:16] if API_KEYS else ""
+if st.session_state.get("_api_keys_sig") != api_keys_sig:
+    st.session_state["_api_keys_sig"] = api_keys_sig
+    st.session_state["invalid_key_indices"] = set()
 invalid_key_indices: set[int] = st.session_state.setdefault("invalid_key_indices", set())
 scan_history: list[dict] = st.session_state.setdefault("scan_history", [])
 st.session_state.setdefault("current_report", None)
