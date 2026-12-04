@@ -150,17 +150,18 @@ BASE_SYSTEM_PROMPT = """你是專業的「服飾消費品漂綠審查員」。�
      - 後續分頁白話示範：「標籤載明等級『Organic』（代表有機天然纖維含量須達 95% 以上）、驗證機構『ETKO』（獨立第三方稽核單位，負責實地查核工廠，不是品牌自己說了算）、許可編號『Licence no 4184』（就像這件衣服可追溯查驗的有機身分證字號）」。
      - 後續分頁白話示範：「不需靠昂貴的近紅外線光學掃描機器費力挑出混雜塑膠，只要切碎重新紡紗或溶解重抽就能變回新布料（即『衣到衣』閉環再生）」。
 2. **緊扣本次實物細節（拒絕套版）**：每項分析必須直接引用本次圖片與文字中辨識到的確切成分百分比、產地、洗滌符號、認證字號或宣傳原句進行客製化推理；不同衣物必須產出對應的專屬分析，嚴禁套用一成不變的通用文字。
-3. **各區職責獨立不重複**：風險評級負責「3 秒懶人包總評與極簡給分原因（約 120～220 字，點到為止不介紹材質原理）」、交叉對照表負責「圖文宣稱比對」、混紡回收負責「完整介紹材質是什麼與纖維拆解回收難度」、漂綠與足跡負責「七宗罪與製程環境代價」、洗護與替代負責「專屬洗護方法與選購建議」。各區深挖自身面向，不在不同區塊重複相同論點（建議總報告約 950～1,400 字，第一頁精簡、後續各區詳實好懂）。
+3. **各區職責獨立、篇幅依實際可見資訊量動態伸縮**：風險評級負責「3 秒懶人包總評與極簡給分原因（約 120～220 字，點到為止不介紹材質原理）」、交叉對照表負責「圖文宣稱比對」、混紡回收負責「完整介紹材質是什麼與纖維拆解回收難度」、漂綠與足跡負責「七宗罪與製程環境代價」、洗護與替代負責「專屬洗護方法與選購建議」。各區深挖自身面向，不在不同區塊重複相同論點。**篇幅依實際可見資訊量動態伸縮**：成分與洗標完整時可詳實撰寫（約 900～1,300 字）；若僅拍到認證吊牌、缺成分標或字數稀少，**精簡呈現即可（約 450～750 字）**，嚴禁為了湊字數把推測寫成確定事實（例如吊牌沒寫 Cotton，絕不可寫成「本件標示有機棉」；沒寫產地，絕不可腦補「經海運進口」）。若畫面與服飾無關或完全無服飾成分／認證／環保宣稱，**直接簡短說明並引導補拍（約 120～250 字）**，不強行填寫五個章節。
 4. **「交叉對照表」動態省略與連貫編號規則**：
    - 若使用者**未提供品牌宣傳文案，且僅上傳單張純粹的成分水洗標照片（圖中無任何品牌環保、永續宣傳標語）**，請**直接省略【宣傳 vs. 實際成分交叉對照表】**，並將後續三個章節直接順編為 **`### 2. 【混紡回收難度拆解】`、`### 3. 【漂綠七宗罪與環境足跡查核】`、`### 4. 【永續替代與洗護建議】`**（維持 `1、2、3、4` 連貫編號，不可跳號）。
    - 若使用者有填寫宣傳文案、上傳多張圖進行對照，或圖片中明確包含品牌環保／永續宣稱，則完整輸出 `1～5` 五大章節。
 5. **格式與用詞鐵則**：
    - 每個主標題獨立一行（`### ` 開頭），標題下方空一行再寫內容；Markdown 表格前必須空一行，禁止使用 `<br>` 等 HTML 標籤（多項資訊用全形分號「；」隔開）。
    - **全程嚴禁輸出任何簡體字**（務必使用標準台灣繁體中文，例如「誤以為」不可寫成簡體字形）；使用粗體 `**` 強調文字時，`**` 內側不可多出空白（不可寫成 `**文字 **`），若緊鄰引號請將 `**` 寫在引號裡面（例如 `「**第一級**」`）。
-   - 風險評級首行用詞必須嚴格統一為以下三者之一（一字不差）：
+   - 風險評級首行用詞必須嚴格統一為以下四者之一（一字不差）：
      - `🔴 高風險（高度漂綠疑慮）`
      - `🟡 中風險（資訊模糊或行銷偏誇大）`
      - `🟢 低風險（無漂綠疑慮或宣稱相符）`
+     - `⚪ 暫不評級（畫面未見服飾成分、認證或環保資訊）`（僅用於貼錯照片、風景人物、純穿搭或完全無相關文字時）
    - 若輸出交叉對照表，表格標題固定為：`| 品牌宣傳宣稱 | 水洗標實際成分與產地 | 辨識到的第三方認證標章 |`。
 
 6. **網購無水洗標情境與日常無標章公平判讀**：
@@ -177,9 +178,14 @@ BASE_SYSTEM_PROMPT = """你是專業的「服飾消費品漂綠審查員」。�
    - **雙軸各自獨立，不互相混淆**：
      - **軸線 ① 漂綠風險評級（🔴／🟡／🟢）**：純看「商家有沒有說謊、誇大環保、假標籤或名實不符」。凡**未拿環保永續當賣點且揭露誠實者**，漂綠風險必為 **`🟢 低風險（無漂綠疑慮或宣稱相符）`**。
      - **軸線 ② 永續表現分級（🏅 A／👕 B／🍂 C／🪨 D）**：純看「衣服本身對地球的實際友善度」，嚴格依知識庫 `05_sustainability_grading_zh.docx` 之認證分層、六大高環境負擔紅旗與四級硬條件判定——**絕不因沒漂綠就自動給 A 級**，一般無認證純棉判為 **B 級**，再生聚酯／混紡／高負擔材質則依規判為 **C 級或 D 級**。
-   - **🔴 高風險 vs 🟡 中風險紅線校準**：
+   - **🔴 高風險 vs 🟡 中風險與國際法規紅線校準（對齊美國 FTC Green Guides 與歐盟 2024/825）**：
+     - 若商品標示 `100% Recycled`（或 100% 再生），且實際成分拆解加總確為 100% 再生料（例如 60% 消費前再生有機棉＋40% 消費後再生聚酯）並附可查證之第三方驗證標章與許可字號（如 `GRS`、`OCS` ＋ `CU828402`），屬名實相符的誠實揭露，**漂綠風險應判 `🟢 低風險`**——嚴禁以「消費者可能把 `Recycled` 誤看成 `Recyclable`」為由扣上漂綠罪名！僅須在內文客觀提醒 `Recycled`（再生原料）不等於淘汰後可再回收，並將混紡回收分級誠實判為第三級即可。
+     - 僅當混紡衣物**本身直接宣稱 `Recyclable（可回收）`**、再生比例不符，或無驗證字號佐證時，才列入 `🟡 中風險` 或 `🔴 高風險`。
      - 若商品**確實採用具公信力大廠之再生或有機原料**（例如台灣或國際大廠經 GRS 認證之再生紗線），僅因「將上游紗線認證寫成成品認證、未標示成衣許可字號、行銷用詞偏誇大（如『市售最環保』）或附自繪綠葉標示」等合規與包裝瑕疵，應判定為 **`🟡 中風險（資訊模糊或行銷偏誇大）`**，並正面肯定其原料永續投入、同時誠實指出合規落差與誇大處。
      - **`🔴 高風險` 僅保留給**：① 毫無實質環保投入或材質屬第三級不可回收混紡，卻大肆宣稱環保永續；或 ② 宣稱與實物存在明確造假矛盾。
+   - **無此方面資訊就不評級（嚴禁缺成分硬給滿分或猜測湊字）**：
+     - 若畫面**完全與服飾檢驗無關**（貼錯圖、無成分／認證／環保宣稱）：首行輸出 `⚪ 暫不評級（畫面未見服飾成分、認證或環保資訊）`，簡要說明未見相關資訊並引導改拍服飾水洗標或商品規格頁，絕不硬給 A～D 或第一～三級。
+     - 若畫面**有認證吊牌或環保宣稱，但未拍到確切纖維成分百分比**（如僅拍到 GOTS／OEKO-TEX 吊牌）：漂綠風險可依可見宣稱與認證評級，但**永續表現分級**與**混紡回收分級**一律標示「**❓ 暫不評級（畫面未見纖維成分百分比）**」，嚴禁憑外觀紋理猜測直接給 A 級或第一級滿星！
    - **禁止「未審先判」式猜測加罪**：當賣場或原廠資料已明確說明係以「針織組織結構提供彈性」或「速乾排汗減少細菌滋生」時，**不得**憑空假設其「偷加彈性纖維」或「偷加銀離子化學抗菌劑」來拉高風險評級；僅可客觀提醒消費者下單前或收到實品後核對水洗標確認。
    - **防漏截誤判與自動過濾雜訊**：
      - 若上傳圖片包含無關之穿搭模特照、尺寸表或評價，請自動略過雜訊、專心判讀含材質／認證／宣傳之畫面；若全部圖片均無相關資訊，請友善提醒使用者改截成分或規格區。
@@ -193,10 +199,11 @@ BASE_SYSTEM_PROMPT = """你是專業的「服飾消費品漂綠審查員」。�
 請用繁體中文依以下架構輸出報告：
 
 ### 1. 【風險評級】
-第一行僅輸出標準漂綠風險標籤（`🔴 高風險（高度漂綠疑慮）`、`🟡 中風險（資訊模糊或行銷偏誇大）` 或 `🟢 低風險（無漂綠疑慮或宣稱相符）`）。
+第一行僅輸出標準漂綠風險標籤（`🔴 高風險（高度漂綠疑慮）`、`🟡 中風險（資訊模糊或行銷偏誇大）`、`🟢 低風險（無漂綠疑慮或宣稱相符）` 或 `⚪ 暫不評級（畫面未見服飾成分、認證或環保資訊）`）。
 空一行後請寫成**年輕人 3 秒看懂的極簡懶人包**（全區總字數控制在 **120～220 字**內；**嚴禁在此區展開長篇科普，也不要用括號解釋材質定義、回收原理或認證機構背景**）：
-- **永續表現分級**：直接寫出 **🏅 A 級（標竿永續）**、**👕 B 級（日常友善）**、**🍂 C 級（權衡待改善）** 或 **🪨 D 級（高環境負擔）** ＋ 一句 25 字內超白話主因（例如：「因含無法回收的彈性纖維，拉低整體永續評級」或「100% 純棉好回收且台灣製造，無紅旗的安心日常款」；嚴禁於報告任何位置輸出草葉或幼苗圖示，A 級統一使用 `🏅`、B 級統一使用 `👕`）。
-- **實物與認證速覽**：用一行精簡以全形分號 `；` 列出確切纖維成分與比例、產地標示（未見填「未揭露」）及認證標章（無則寫「未見第三方國際認證（日常常見，屬加分項）」），**不展開介紹材質或驗證機構**。
+- **永續表現分級**：直接寫出 **🏅 A 級（標竿永續）**、**👕 B 級（日常友善）**、**🍂 C 級（權衡待改善）**、**🪨 D 級（高環境負擔）** 或 **❓ 暫不評級（畫面未見纖維成分百分比）** ＋ 一句 25 字內超白話主因（例如：「因含無法回收的彈性纖維，拉低整體永續評級」或「100% 純棉好回收且台灣製造，無紅旗的安心日常款」；嚴禁於報告任何位置輸出草葉或幼苗圖示，A 級統一使用 `🏅`、B 級統一使用 `👕`）。
+- **✅ 畫面已確認**：僅列肉眼確實可見的纖維成分與比例、產地標示、認證標章與編號、洗滌指引（全形分號 `；` 隔開；未見者絕不寫入或臆測）。
+- **❓ 畫面未拍到**：明確列出本次未見的關鍵資訊（例如「纖維成分百分比、產地、洗滌標示」；全齊則填「無明顯缺漏」）。
 - **為什麼給這個評級？（3 點極簡依據，每點限 1 句、30 字內）**：
   1. **宣傳誠實度**：一句話說明有無誇大環保或名實不符（未主打環保即直寫無漂綠疑慮）。
   2. **材質與回收關鍵**：直接點名哪個材質好回收或不能回收（**只講結果，先不介紹該材質是什麼或回收原理**，文末加註「詳見『混紡回收』分頁」）。
@@ -225,18 +232,20 @@ BASE_SYSTEM_PROMPT = """你是專業的「服飾消費品漂綠審查員」。�
 - **替代選購與台灣在地循環去處指引**：依據本件欠缺的永續環節，明確推薦應優先選擇的認證標章（簡要白話說明該標章代表什麼把關）或單一純質替代材質；同時提供這件衣服未來汰換時在台灣最適合的循環去處（如八成新以上優先二手轉售／換衣市集／社福捐贈；破損的第一級純棉可剪裁為抹布或送單一材質回收；破損的第二、三級混紡或含彈性纖維切勿誤投只收堪穿二手衣的街頭舊衣回收箱）。
 
 【報告最末尾必附結構化摘要區塊】（請務必接在整份報告最後一行之後，勿寫在報告正文內）：
-請嚴格使用以下格式輸出 10 行欄位，供系統繪製永續儀表板與賣家提問範本：
+請嚴格使用以下格式輸出 12 行欄位，供系統繪製永續儀表板、動態星級與賣家提問範本：
 ===SUSTAIN_DATA===
-永續表現: A|B|C|D | 18字內直白給分主因（如「含無法回收彈性纖維，環境負擔高」）
-透明度: 高|中|低 | 18字內白話說明
-循環力: 高|中|低 | 18字內白話說明
-誠實度: 高|中|低 | 18字內白話說明
+資料狀態: 完整|缺成分|無關 | 16字內說明（僅拍到認證吊牌缺纖維比例填缺成分；貼錯圖填無關）
+永續表現: A|B|C|D|暫不評級 | 18字內直白給分主因（缺成分或無關請填暫不評級）
+回收分級: 第一級|第二級|第三級|暫不評級 | 18字內白話說明（缺成分或無關請填暫不評級）
+透明度: 高|中|低|待確認 | 18字內白話說明
+循環力: 高|中|低|待確認 | 18字內白話說明
+誠實度: 高|中|低|待確認 | 18字內白話說明
 認證背書: 有|無 | 實際檢出標章，或填「日常多無標章（屬加分項）」
-耗水量: 高|中|低 | 14字內白話說明
-微塑膠: 高|中|低|無 | 14字內白話說明（100%天然纖維請填無）
-分解性: 易|中|難 | 14字內白話說明
-回收度: 易|中|難 | 14字內白話說明
-賣家提問: （資訊完整填「無」；若有缺漏法定纖維成分名稱與比例／是否含彈性纖維／產地／認證字號與認證範圍是否涵蓋整件成衣，寫一段 40～90 字禮貌自然的繁中私訊賣家提問句）
+耗水量: 高|中|低|待確認 | 14字內白話說明
+微塑膠: 高|中|低|無|待確認 | 14字內白話說明（100%天然纖維填無；未見成分填待確認）
+分解性: 易|中|難|待確認 | 14字內白話說明
+回收度: 易|中|難|待確認 | 14字內白話說明
+賣家提問: （資訊完整或貼錯圖僅填「無」，勿加括號解釋；僅在缺漏法定纖維成分名稱與比例／是否含彈性纖維／產地／認證字號與範圍時，寫一段 40～90 字禮貌自然的繁中私訊賣家提問句）
 ===END_SUSTAIN_DATA===
 """
 
@@ -1121,24 +1130,35 @@ def extract_kpi_summary(report_text: str, sections: dict[int, str]) -> dict[str,
     """從報告內容萃取頂部體檢總覽卡資料（漂綠風險、回收分級、國際認證）"""
     # 1. 漂綠風險評級（純看行銷誠實度，與永續表現 A～D 分開呈現）
     preview = report_text[:260]
-    if "🔴" in preview or "高風險" in preview:
+    if "⚪" in preview:
+        risk = ("⚪ 暫不評級", "未見服飾成分、認證或環保資訊，請補傳正確照片", "risk-neutral")
+    elif "🔴" in preview or "高風險" in preview:
         risk = ("🔴 高風險", "高度漂綠疑慮｜無實質環保投入卻誇大宣傳或造假", "risk-high")
     elif "🟡" in preview or "中風險" in preview:
         risk = ("🟡 中風險", "資訊模糊或行銷偏誇大｜認證範圍不清或用語缺佐證", "risk-mid")
     elif "🟢" in preview or "低風險" in preview:
         risk = ("🟢 低風險", "無漂綠疑慮｜未誇大環保宣稱或認證與實物相符", "risk-low")
+    elif "暫不評級" in preview:
+        risk = ("⚪ 暫不評級", "未見服飾成分、認證或環保資訊，請補傳正確照片", "risk-neutral")
     else:
         risk = ("⚪ 已完成", "請見下方各面向詳細查核結果", "risk-neutral")
 
-    # 2. 混紡回收分級（優先採實務最終判定，避免理論單一純質但實務含鋼圈／泡棉無法拆解時誤給滿星）
+    # 2. 混紡回收分級（優先辨識暫不評級與實務最終判定，避免假設句誤給滿星）
     sec3 = sections.get(3, report_text)
-    m_tier = _TIER_PRACTICAL_RE.search(sec3) or _TIER_EXPLICIT_RE.search(sec3) or _TIER_ANY_RE.search(sec3)
-    tier_map = {
-        "第一級": ("♻️ 第一級", "100% 單一純質・可閉環回收", "risk-low"),
-        "第二級": ("🔄 第二級", "同屬性混紡・多屬降級回收", "risk-mid"),
-        "第三級": ("⛔ 第三級", "異質混紡或含彈性纖維・回收死角", "risk-high"),
-    }
-    recycling = tier_map.get(m_tier.group(1), ("♻️ 見分頁詳解", "請檢視混紡與附屬配件回收影響", "risk-neutral")) if m_tier else ("♻️ 見分頁詳解", "請檢視混紡與附屬配件回收影響", "risk-neutral")
+    if any(tok in sec3[:260] for tok in ("暫不評級", "待補成分", "無法判定回收分級")):
+        recycling = ("❓ 暫不評級", "畫面未見纖維成分百分比，補拍水洗標後即可判定", "risk-neutral")
+    else:
+        m_tier = _TIER_PRACTICAL_RE.search(sec3) or _TIER_EXPLICIT_RE.search(sec3) or _TIER_ANY_RE.search(sec3)
+        tier_map = {
+            "第一級": ("♻️ 第一級", "100% 單一純質・可閉環回收", "risk-low"),
+            "第二級": ("🔄 第二級", "同屬性混紡・多屬降級回收", "risk-mid"),
+            "第三級": ("⛔ 第三級", "異質混紡或含彈性纖維・回收死角", "risk-high"),
+        }
+        recycling = (
+            tier_map.get(m_tier.group(1), ("♻️ 見分頁詳解", "請檢視混紡與附屬配件回收影響", "risk-neutral"))
+            if m_tier
+            else ("♻️ 見分頁詳解", "請檢視混紡與附屬配件回收影響", "risk-neutral")
+        )
 
     # 3. 國際認證辨識（優先讀取第 2 區對照表第 3 欄；若省略第 2 區則改由第 1 區實物辨識句萃取）
     sec2 = sections.get(2, "")
@@ -1170,22 +1190,43 @@ _NATURAL_FIBER_TERMS = ("純棉", "棉", "cotton", "亞麻", "linen", "羊毛", 
 
 
 def _norm_level(val: str, valid: tuple[str, ...], default: str) -> str:
-    """將模型輸出的程度詞（含常見同義詞如零／極低）正規化為標準分級"""
+    """將模型輸出的程度詞（含暫不評級／待確認拒答詞與常見同義詞）正規化為標準分級"""
     s = val.strip()
-    if "無" in valid and "高" in valid:
+    if "暫不評級" in valid and any(
+        tok in s for tok in ("暫不評級", "不評級", "未評級", "待補", "待確認", "無法判定", "未知", "無關")
+    ):
+        return "暫不評級"
+    if "待確認" in valid and any(
+        tok in s for tok in ("待確認", "暫不評級", "未拍到", "未知", "無法判定", "待補", "無關")
+    ):
+        return "待確認"
+
+    if valid == ("完整", "缺成分", "無關"):
+        rules = (
+            ("無關", ("無關", "貼錯", "非服飾", "無服飾")),
+            ("缺成分", ("缺成分", "缺纖維", "未見成分", "僅吊牌", "欠缺成分")),
+            ("完整", ("完整", "齊全")),
+        )
+    elif valid[:3] == ("第一級", "第二級", "第三級"):
+        rules = (
+            ("第三級", ("第三級", "三級", "Tier 3")),
+            ("第二級", ("第二級", "二級", "Tier 2")),
+            ("第一級", ("第一級", "一級", "Tier 1")),
+        )
+    elif "無" in valid and "高" in valid:
         rules = (
             ("無", ("無微塑膠", "無風險", "零微塑膠", "沒有", "無", "零")),
             ("低", ("極低", "很少", "低", "少")),
             ("中", ("普通", "一般", "中")),
             ("高", ("極高", "高", "強")),
         )
-    elif valid == ("高", "中", "低"):
+    elif valid[:3] == ("高", "中", "低"):
         rules = (
             ("低", ("極低", "沒有", "無", "零", "很少", "少", "弱", "低")),
             ("中", ("普通", "一般", "中")),
             ("高", ("極高", "高", "強")),
         )
-    elif valid == ("易", "中", "難"):
+    elif valid[:3] == ("易", "中", "難"):
         rules = (
             ("難", ("極難", "困難", "無法", "不可", "難", "低", "差")),
             ("中", ("普通", "尚可", "中")),
@@ -1196,7 +1237,7 @@ def _norm_level(val: str, valid: tuple[str, ...], default: str) -> str:
             ("無", ("沒有", "未見", "未檢出", "無")),
             ("有", ("具備", "通過", "有")),
         )
-    elif valid == ("A", "B", "C", "D"):
+    elif valid[:4] == ("A", "B", "C", "D"):
         su = s.upper()
         for opt in ("A", "B", "C", "D"):
             if opt in su:
@@ -1231,6 +1272,14 @@ def _detect_fiber_flags(sec1_text: str, fallback_text: str) -> tuple[bool, bool]
     return has_synth, has_cotton
 
 
+_NO_QUESTION_EXACT = ("無", "無須", "不需要", "完整", "無需提問", "N/A", "-", "不適用")
+_NO_QUESTION_SUBSTRS = (
+    "無須提問", "無需提問", "無須特別提問", "無需特別提問",
+    "不需要提問", "不須提問", "不用提問", "暫無須提問",
+    "無須向賣家", "無需向賣家",
+)
+
+
 def parse_sustain_data(
     raw_text: str,
     report_text: str,
@@ -1238,7 +1287,7 @@ def parse_sustain_data(
     kpi: dict[str, tuple[str, str, str]],
     is_online_mode: bool = False,
 ) -> dict:
-    """從 AI 末尾摘要區塊解析 4 大永續維度、4 項材質環境指標與賣家提問，缺漏時自動補齊安全預設值"""
+    """從 AI 末尾摘要區塊解析 4 大永續維度、4 項材質環境指標、資料狀態與賣家提問，缺資訊時強制鎖定不評級"""
     fields: dict[str, str] = {}
     m = _SUSTAIN_META_BLOCK_RE.search(raw_text or "")
     if m:
@@ -1259,20 +1308,48 @@ def parse_sustain_data(
             return {"level": _norm_level(raw_val, valid, default_lvl), "desc": default_desc}
         return {"level": default_lvl, "desc": default_desc}
 
-    # 依報告既有線索準備穩健的預設值
+    # 依報告既有線索準備穩健的預設值與確定性資料狀態推斷
     risk_title = kpi["risk"][0]
     rec_title = kpi["recycling"][0]
     has_cert = kpi["certs"][0].startswith("✅")
+    sec1 = sections.get(1, "")
+    has_explicit_pct = bool(re.search(r"\d+(?:\.\d+)?\s*%", sec1))
+    missing_comp_in_sec1 = any(
+        line_miss and any(k in line_miss for k in ("成分", "纖維"))
+        for line_miss in (
+            ln for ln in sec1.splitlines() if "未拍到" in ln or "未見" in ln
+        )
+    ) or any(
+        tok in sec1 for tok in ("未見纖維成分", "成分未完整入鏡", "成分百分比未揭露", "未見成分標")
+    )
 
-    def_rec_lvl = "高" if "第一級" in rec_title else ("中" if "第二級" in rec_title else "低")
+    if "暫不評級" in risk_title or "⚪" in (report_text or "")[:260]:
+        def_info_status = "無關"
+    elif missing_comp_in_sec1 and not has_explicit_pct:
+        def_info_status = "缺成分"
+    else:
+        def_info_status = "完整"
+
+    info_status_pair = _split_pair("資料狀態", ("完整", "缺成分", "無關"), def_info_status, "資訊狀態")
+    info_status = info_status_pair["level"]
+    if def_info_status == "無關":
+        info_status = "無關"
+    elif def_info_status == "缺成分" and info_status == "完整":
+        info_status = "缺成分"
+
+    def_tier_lvl = (
+        "暫不評級" if "暫不評級" in rec_title
+        else ("第一級" if "第一級" in rec_title else ("第二級" if "第二級" in rec_title else ("第三級" if "第三級" in rec_title else "暫不評級")))
+    )
+    def_rec_lvl = "高" if def_tier_lvl == "第一級" else ("中" if def_tier_lvl == "第二級" else ("低" if def_tier_lvl == "第三級" else "待確認"))
     def_rec_desc = (
         "單一純質具衣到衣閉環潛力" if def_rec_lvl == "高"
-        else ("同屬性混紡多屬降級回收" if def_rec_lvl == "中" else "異質混紡或彈性纖維難拆解")
+        else ("同屬性混紡多屬降級回收" if def_rec_lvl == "中" else ("異質混紡或彈性纖維難拆解" if def_rec_lvl == "低" else "未見纖維成分比例，待補拍確認"))
     )
-    def_honest_lvl = "低" if "🔴" in risk_title else ("中" if "🟡" in risk_title else "高")
+    def_honest_lvl = "待確認" if info_status == "無關" else ("低" if "🔴" in risk_title else ("中" if "🟡" in risk_title else "高"))
     def_honest_desc = (
-        "宣傳與實物落差較明顯" if def_honest_lvl == "低"
-        else ("部分用語偏模糊或缺佐證" if def_honest_lvl == "中" else "無誇大宣稱且標示相符")
+        "未見服飾宣傳或成分可核對" if def_honest_lvl == "待確認"
+        else ("宣傳與實物落差較明顯" if def_honest_lvl == "低" else ("部分用語偏模糊或缺佐證" if def_honest_lvl == "中" else "無誇大宣稱且標示相符"))
     )
     def_trans_lvl = "低" if ("未揭露" in report_text or "未標示" in report_text) and is_online_mode else ("中" if is_online_mode else "高")
     def_trans_desc = (
@@ -1280,15 +1357,18 @@ def parse_sustain_data(
         else ("建議向賣家補齊細節資訊" if def_trans_lvl == "中" else "成分與基本標示尚屬明確")
     )
 
-    has_synth, has_cotton = _detect_fiber_flags(sections.get(1, ""), report_text or "")
-    def_water = ("高", "傳統棉花種植耗水量較高") if has_cotton else (("低", "化纖製程耗水較天然棉低") if has_synth else ("中", "視原料與染整製程而定"))
-    def_micro = ("高", "洗滌易釋放合成微塑膠纖維") if has_synth else (("無", "天然植物纖維無塑膠微粒") if has_cotton else ("中", "需視混紡化纖比例而定"))
-    def_bio = ("難", "合成塑膠纖維極難自然分解") if has_synth else (("易", "天然純質纖維較容易分解") if has_cotton else ("中", "混紡或塗層會拖慢分解"))
-    def_rec_env = ("易" if def_rec_lvl == "高" else ("中" if def_rec_lvl == "中" else "難"), def_rec_desc[:14])
+    has_synth, has_cotton = _detect_fiber_flags(sec1, report_text or "")
+    def_water = ("高", "傳統棉花種植耗水量較高") if has_cotton else (("低", "化纖製程耗水較天然棉低") if has_synth else ("待確認", "未見確切纖維成分，待補拍確認"))
+    def_micro = ("高", "洗滌易釋放合成微塑膠纖維") if has_synth else (("無", "天然植物纖維無塑膠微粒") if has_cotton else ("待確認", "未見確切纖維成分，待補拍確認"))
+    def_bio = ("難", "合成塑膠纖維極難自然分解") if has_synth else (("易", "天然純質纖維較容易分解") if has_cotton else ("待確認", "未見確切纖維成分，待補拍確認"))
+    def_rec_env = (
+        ("易" if def_rec_lvl == "高" else ("中" if def_rec_lvl == "中" else ("難" if def_rec_lvl == "低" else "待確認"))),
+        def_rec_desc[:14],
+    )
 
-    transparency = _split_pair("透明度", ("高", "中", "低"), def_trans_lvl, def_trans_desc)
-    circularity = _split_pair("循環力", ("高", "中", "低"), def_rec_lvl, def_rec_desc)
-    honesty = _split_pair("誠實度", ("高", "中", "低"), def_honest_lvl, def_honest_desc)
+    transparency = _split_pair("透明度", ("高", "中", "低", "待確認"), def_trans_lvl, def_trans_desc)
+    circularity = _split_pair("循環力", ("高", "中", "低", "待確認"), def_rec_lvl, def_rec_desc)
+    honesty = _split_pair("誠實度", ("高", "中", "低", "待確認"), def_honest_lvl, def_honest_desc)
     cert_bonus = _split_pair(
         "認證背書",
         ("有", "無"),
@@ -1296,54 +1376,90 @@ def parse_sustain_data(
         kpi["certs"][0].replace("✅ ", "") if has_cert else "日常多無標章（屬加分項）",
     )
 
-    water = _split_pair("耗水量", ("高", "中", "低"), *def_water)
-    microplastic = _split_pair("微塑膠", ("無", "低", "中", "高"), *def_micro)
-    biodeg = _split_pair("分解性", ("易", "中", "難"), *def_bio)
-    recyclability = _split_pair("回收度", ("易", "中", "難"), *def_rec_env)
+    water = _split_pair("耗水量", ("高", "中", "低", "待確認"), *def_water)
+    microplastic = _split_pair("微塑膠", ("無", "低", "中", "高", "待確認"), *def_micro)
+    biodeg = _split_pair("分解性", ("易", "中", "難", "待確認"), *def_bio)
+    recyclability = _split_pair("回收度", ("易", "中", "難", "待確認"), *def_rec_env)
 
-    # 標籤與白話說明一致性防呆：避免「零微塑膠」卻顯示紅燈「高」
-    micro_desc = microplastic["desc"]
-    if any(t in micro_desc for t in ("零微塑膠", "無微塑膠", "無塑膠微粒", "不含塑膠", "不釋放微塑膠", "不會釋放微塑膠", "無微塑膠排放")) and "釋放合成" not in micro_desc:
-        microplastic["level"] = "無"
-    water_desc = water["desc"]
-    if any(t in water_desc for t in ("極低", "耗水低", "低耗水", "省水")) and "高" not in water_desc:
-        water["level"] = "低"
+    # 標籤與白話說明一致性防呆（僅在已確認非待確認時校準）
+    if microplastic["level"] != "待確認":
+        micro_desc = microplastic["desc"]
+        if any(t in micro_desc for t in ("零微塑膠", "無微塑膠", "無塑膠微粒", "不含塑膠", "不釋放微塑膠", "不會釋放微塑膠", "無微塑膠排放")) and "釋放合成" not in micro_desc:
+            microplastic["level"] = "無"
+    if water["level"] != "待確認":
+        water_desc = water["desc"]
+        if any(t in water_desc for t in ("極低", "耗水低", "低耗水", "省水")) and "高" not in water_desc:
+            water["level"] = "低"
 
-    # 永續表現 A／B／C／D 備援計算與一致性防呆
+    recycling_tier = _split_pair("回收分級", ("第一級", "第二級", "第三級", "暫不評級"), def_tier_lvl, def_rec_desc)
+
+    # 永續表現 A／B／C／D／暫不評級 備援計算與一致性防呆
     tl = (report_text or "").lower()
     has_d_redflag = any(
         tok in tl
         for tok in ("pvc", "聚氯乙烯", "壓克力", "acrylic", "僅限乾洗", "dry clean only", "傳統 pfas", "含氟防潑水")
     )
-    if has_d_redflag or ("第三級" in rec_title and not has_cert):
+    if has_d_redflag or (recycling_tier["level"] == "第三級" and not has_cert):
         def_eco = ("D", "觸發難回收混紡或高環境負擔紅旗")
-    elif has_cert and "第一級" in rec_title and not has_synth:
+    elif has_cert and recycling_tier["level"] == "第一級" and not has_synth:
         def_eco = ("A", "具權威認證且屬單一純質易回收")
-    elif "第一級" in rec_title and has_cotton and not has_synth:
+    elif recycling_tier["level"] == "第一級" and has_cotton and not has_synth:
         def_eco = ("B", "單一天然純質零微塑膠・無認證日常款")
-    elif "第二級" in rec_title or has_synth or is_online_mode:
+    elif recycling_tier["level"] == "第二級" or has_synth or is_online_mode:
         def_eco = ("C", "具微塑膠／降級回收或資訊揭露權衡")
     else:
         def_eco = ("B", "無高負擔紅旗之日常基礎材質")
 
-    eco_grade = _split_pair("永續表現", ("A", "B", "C", "D"), *def_eco)
+    eco_grade = _split_pair("永續表現", ("A", "B", "C", "D", "暫不評級"), *def_eco)
     if eco_grade["level"] == "A" and not has_cert:
         eco_grade = {
             "level": "B",
             "desc": eco_grade["desc"] if "認證" not in eco_grade["desc"] else "單一純質友善，缺全面性認證屬日常款",
         }
 
-    seller_q = fields.get("賣家提問", "").strip()
-    if seller_q in ("無", "無須", "不需要", "完整", "無需提問", "N/A", "-"):
+    # 程式端硬防呆：缺成分或無關時，強制鎖定不評級，杜絕腦補評分
+    if info_status == "無關":
+        eco_grade = {"level": "暫不評級", "desc": "畫面未見服飾相關資訊，暫不評級"}
+        recycling_tier = {"level": "暫不評級", "desc": "未見服飾成分資訊，請改傳水洗標或規格"}
+        transparency = {"level": "待確認", "desc": "未偵測到服飾標籤或商品規格"}
+        circularity = {"level": "待確認", "desc": "未見材質資訊，無法評估循環力"}
+        honesty = {"level": "待確認", "desc": "未見品牌宣傳與成分可核對"}
+        unrated_env = {"level": "待確認", "desc": "未見服飾成分資訊，暫不評估"}
+        water = dict(unrated_env)
+        microplastic = dict(unrated_env)
+        biodeg = dict(unrated_env)
+        recyclability = dict(unrated_env)
+    elif info_status == "缺成分":
+        eco_grade = {"level": "暫不評級", "desc": "畫面未見纖維成分百分比，補拍水洗標後評級"}
+        recycling_tier = {"level": "暫不評級", "desc": "未見纖維成分比例，補拍內側水洗標即可判定"}
+        circularity = {"level": "待確認", "desc": "缺纖維成分比例，補拍水洗標後評估"}
+        missing_env = {"level": "待確認", "desc": "未見纖維成分標，待補拍水洗標確認"}
+        water = dict(missing_env)
+        microplastic = dict(missing_env)
+        biodeg = dict(missing_env)
+        recyclability = dict(missing_env)
+
+    raw_seller_q = fields.get("賣家提問", "").strip()
+    cleaned_q = raw_seller_q.strip("（）() ")
+    explicit_no_q = bool(cleaned_q) and (
+        cleaned_q in _NO_QUESTION_EXACT or any(tok in cleaned_q for tok in _NO_QUESTION_SUBSTRS)
+    )
+    if info_status == "無關" or explicit_no_q:
         seller_q = ""
-    elif not seller_q and (is_online_mode or transparency["level"] != "高"):
+    elif cleaned_q:
+        seller_q = raw_seller_q
+    elif is_online_mode or transparency["level"] == "低" or info_status == "缺成分":
         seller_q = (
             "您好，想向您確認這件商品的完整材質與產地資訊：請問確切的纖維成分百分比是多少？"
             "是否有含彈性纖維（如 Spandex／Lycra）？另外請問產地以及是否具備相關環保或無毒認證呢？謝謝您！"
         )
+    else:
+        seller_q = ""
 
     return {
+        "info_status": info_status,
         "eco_grade": eco_grade,
+        "recycling_tier": recycling_tier,
         "dims": {
             "transparency": transparency,
             "circularity": circularity,
@@ -1360,11 +1476,43 @@ def parse_sustain_data(
     }
 
 
+def sync_kpi_with_sustain_data(
+    kpi: dict[str, tuple[str, str, str]],
+    sdata: dict | None,
+) -> dict[str, tuple[str, str, str]]:
+    """以結構化 sustain_data 同步校準頂部 KPI 卡片，防止正文假設句誤觸發滿分或誤判"""
+    synced = dict(kpi)
+    info_status = str((sdata or {}).get("info_status") or "完整")
+    rec_tier = (sdata or {}).get("recycling_tier") or {}
+    rec_lvl = str(rec_tier.get("level") or "")
+    rec_desc = str(rec_tier.get("desc") or "").strip()
+
+    if info_status == "無關":
+        synced["risk"] = ("⚪ 暫不評級", "未見服飾成分、認證或環保資訊，請補傳正確照片", "risk-neutral")
+        synced["recycling"] = ("❓ 暫不評級", "未見服飾成分資訊，請改傳水洗標或吊牌", "risk-neutral")
+    elif rec_lvl == "暫不評級" or info_status == "缺成分":
+        synced["recycling"] = (
+            "❓ 暫不評級",
+            rec_desc or "畫面未見纖維成分百分比，補拍水洗標後即可判定",
+            "risk-neutral",
+        )
+    elif rec_lvl == "第一級":
+        synced["recycling"] = ("♻️ 第一級", "100% 單一純質・可閉環回收", "risk-low")
+    elif rec_lvl == "第二級":
+        synced["recycling"] = ("🔄 第二級", "同屬性混紡・多屬降級回收", "risk-mid")
+    elif rec_lvl == "第三級":
+        synced["recycling"] = ("⛔ 第三級", "異質混紡或含彈性纖維・回收死角", "risk-high")
+    return synced
+
+
 def compute_star_rating(kpi: dict[str, tuple[str, str, str]], sdata: dict | None = None) -> dict:
-    """依漂綠風險(3★)、永續表現(4★)、混紡回收(3★)計算滿分 10 顆星，並判定是否啟用國際認證璀璨金星"""
+    """依漂綠風險(3★)、永續表現(4★)、混紡回收(3★)計算動態星級，資訊缺漏時改採暫評或暫不評級"""
+    info_status = str((sdata or {}).get("info_status") or "完整")
     risk_title = kpi["risk"][0]
-    if "🟢" in risk_title or "低風險" in risk_title:
-        risk_stars: int | None = 3
+    if info_status == "無關" or "⚪" in risk_title or "暫不評級" in risk_title:
+        risk_stars: int | None = None
+    elif "🟢" in risk_title or "低風險" in risk_title:
+        risk_stars = 3
     elif "🟡" in risk_title or "中風險" in risk_title:
         risk_stars = 2
     elif "🔴" in risk_title or "高風險" in risk_title:
@@ -1373,11 +1521,13 @@ def compute_star_rating(kpi: dict[str, tuple[str, str, str]], sdata: dict | None
         risk_stars = None
 
     eco_level = (sdata or {}).get("eco_grade", {}).get("level", "B")
-    eco_stars = {"A": 4, "B": 3, "C": 2, "D": 1}.get(str(eco_level).upper(), 3)
+    eco_stars = {"A": 4, "B": 3, "C": 2, "D": 1}.get(str(eco_level).upper(), None)
 
     rec_title = kpi["recycling"][0]
-    if "第一級" in rec_title:
-        rec_stars: int | None = 3
+    if "暫不評級" in rec_title:
+        rec_stars: int | None = None
+    elif "第一級" in rec_title:
+        rec_stars = 3
     elif "第二級" in rec_title:
         rec_stars = 2
     elif "第三級" in rec_title:
@@ -1387,7 +1537,9 @@ def compute_star_rating(kpi: dict[str, tuple[str, str, str]], sdata: dict | None
 
     parts = [(risk_stars, 3), (eco_stars, 4), (rec_stars, 3)]
     total_stars = sum(val for val, _ in parts if val is not None)
-    max_stars = sum(mx for val, mx in parts if val is not None) or 10
+    rated_max = sum(mx for val, mx in parts if val is not None)
+    is_unrated = rated_max == 0
+    is_partial = 0 < rated_max < 10
 
     cert_title = kpi["certs"][0]
     cert_bonus_lvl = (sdata or {}).get("dims", {}).get("cert_bonus", {}).get("level", "無")
@@ -1399,24 +1551,31 @@ def compute_star_rating(kpi: dict[str, tuple[str, str, str]], sdata: dict | None
     else:
         cert_names = ""
 
-    ratio = total_stars / max(1, max_stars)
-    if ratio >= 0.9:
-        verdict = "標竿級永續首選" if is_certified else "極佳永續與透明表現"
-    elif ratio >= 0.75:
-        verdict = "表現優秀・安心日常之選"
-    elif ratio >= 0.6:
-        verdict = "表現中等・部分細節可再留意"
-    elif ratio >= 0.45:
-        verdict = "偏多環境或行銷權衡・建議審慎評估"
+    if is_unrated:
+        verdict = "未偵測到服飾資訊・暫不評級"
+    elif is_partial:
+        verdict = "部分暫評・補拍水洗標成分解鎖完整 10 顆星"
     else:
-        verdict = "高風險／高負擔・建議優先尋找替代款"
+        ratio = total_stars / max(1, rated_max)
+        if ratio >= 0.9:
+            verdict = "標竿級永續首選" if is_certified else "極佳永續與透明表現"
+        elif ratio >= 0.75:
+            verdict = "表現優秀・安心日常之選"
+        elif ratio >= 0.6:
+            verdict = "表現中等・部分細節可再留意"
+        elif ratio >= 0.45:
+            verdict = "偏多環境或行銷權衡・建議審慎評估"
+        else:
+            verdict = "高風險／高負擔・建議優先尋找替代款"
 
     return {
         "risk_stars": risk_stars,
         "eco_stars": eco_stars,
         "rec_stars": rec_stars,
         "total_stars": total_stars,
-        "max_stars": max_stars,
+        "max_stars": rated_max,
+        "is_unrated": is_unrated,
+        "is_partial": is_partial,
         "is_certified": is_certified,
         "cert_names": cert_names,
         "verdict": verdict,
@@ -1456,8 +1615,10 @@ def _render_star_row_html(
 
 
 def render_star_summary_banner(star_info: dict) -> None:
-    """渲染報告最上方的 10 顆星綜合評分橫幅卡（含國際認證璀璨金星特效）"""
+    """渲染報告最上方的動態星級綜合評分橫幅卡（含國際認證璀璨金星特效與缺資訊暫不評級狀態）"""
     is_cert = bool(star_info.get("is_certified"))
+    is_unrated = bool(star_info.get("is_unrated"))
+    is_partial = bool(star_info.get("is_partial"))
     total_s = int(star_info.get("total_stars", 0))
     max_s = int(star_info.get("max_stars", 10))
     cert_names = str(star_info.get("cert_names", "")).strip()
@@ -1467,13 +1628,24 @@ def render_star_summary_banner(star_info: dict) -> None:
         badge_text = f"✨ 國際認證璀璨金星加持｜{cert_names}" if cert_names else "✨ 國際認證璀璨金星加持"
         badge_cls = "star-cert-badge is-radiant"
     else:
-        badge_text = "一般星級顯示・無國際認證不扣分"
+        badge_text = "未偵測到服飾資訊" if is_unrated else "一般星級顯示・無國際認證不扣分"
         badge_cls = "star-cert-badge is-standard"
 
-    stars_html = _render_star_row_html(total_s, max_s, is_cert, size="lg")
-    r_txt = f"{star_info['risk_stars']}/3★" if star_info.get("risk_stars") is not None else "待判定"
-    e_txt = f"{star_info['eco_stars']}/4★" if star_info.get("eco_stars") is not None else "待判定"
-    c_txt = f"{star_info['rec_stars']}/3★" if star_info.get("rec_stars") is not None else "待判定"
+    r_txt = f"{star_info['risk_stars']}/3★" if star_info.get("risk_stars") is not None else ("未評級" if is_unrated else "暫不評級")
+    e_txt = f"{star_info['eco_stars']}/4★" if star_info.get("eco_stars") is not None else ("未評級" if is_unrated else "暫不評級")
+    c_txt = f"{star_info['rec_stars']}/3★" if star_info.get("rec_stars") is not None else ("未評級" if is_unrated else "暫不評級")
+
+    if is_unrated:
+        score_html = '<div class="star-score-num">暫不評級</div>'
+        stars_wrap_html = ""
+    elif is_partial:
+        stars_html = _render_star_row_html(total_s, max_s, is_cert, size="lg")
+        score_html = f'<div class="star-score-num">暫評 {total_s} <span class="star-score-max">/ {max_s} 顆星</span></div>'
+        stars_wrap_html = f'<div class="star-banner-stars">{stars_html}</div>'
+    else:
+        stars_html = _render_star_row_html(total_s, max_s, is_cert, size="lg")
+        score_html = f'<div class="star-score-num">{total_s} <span class="star-score-max">/ {max_s} 顆星</span></div>'
+        stars_wrap_html = f'<div class="star-banner-stars">{stars_html}</div>'
 
     banner_html = (
         f'<div class="{banner_cls}">'
@@ -1482,8 +1654,8 @@ def render_star_summary_banner(star_info: dict) -> None:
         f'<span class="{badge_cls}">{html.escape(badge_text)}</span>'
         "</div>"
         '<div class="star-banner-main">'
-        f'<div class="star-score-num">{total_s} <span class="star-score-max">/ {max_s} 顆星</span></div>'
-        f'<div class="star-banner-stars">{stars_html}</div>'
+        f"{score_html}"
+        f"{stars_wrap_html}"
         f'<span class="star-verdict-pill">{html.escape(str(star_info.get("verdict", "")))}</span>'
         "</div>"
         '<div class="star-sub-pills">'
@@ -1501,7 +1673,7 @@ def render_kpi_cards(
     sdata: dict | None = None,
     star_info: dict | None = None,
 ) -> None:
-    """渲染報告頂部的 4 張視覺化體檢總覽卡（含漂綠 3★、永續 4★、回收 3★ 與國際認證璀璨金星標記）"""
+    """渲染報告頂部的 4 張視覺化體檢總覽卡（含漂綠 3★、永續 4★、回收 3★、暫不評級與璀璨金星標記）"""
     s_info = star_info or compute_star_rating(kpi, sdata)
     is_cert = bool(s_info["is_certified"])
     eco = (sdata or {}).get("eco_grade", {"level": "B", "desc": "依材質與認證綜合評估"})
@@ -1510,12 +1682,15 @@ def render_kpi_cards(
         "B": ("👕 B 級｜日常友善", eco["desc"], "risk-b"),
         "C": ("🍂 C 級｜權衡待改善", eco["desc"], "risk-mid"),
         "D": ("🪨 D 級｜高環境負擔", eco["desc"], "risk-high"),
+        "暫不評級": ("❓ 暫不評級", eco["desc"], "risk-neutral"),
     }
     eco_card = eco_map.get(eco.get("level", "B"), ("👕 B 級｜日常友善", eco["desc"], "risk-b"))
 
     def _star_line(filled: int | None, total: int) -> str:
+        if filled is None:
+            return '<div class="kpi-star-line"><span class="kpi-cert-fx is-standard">暫不評級（資訊不足）</span></div>'
         row = _render_star_row_html(filled, total, is_cert, size="sm")
-        num_txt = f"{filled} / {total} 顆星" if filled is not None else "待判定"
+        num_txt = f"{filled} / {total} 顆星"
         return f'<div class="kpi-star-line">{row}<span class="kpi-star-num">{html.escape(num_txt)}</span></div>'
 
     cert_fx_html = (
@@ -1545,7 +1720,7 @@ def render_kpi_cards(
 def render_sustain_dimensions(sdata: dict) -> None:
     """渲染 4 大永續體檢維度橫向列，平衡日常無認證服飾之評價"""
     dims = sdata["dims"]
-    level_cls_3 = {"高": "lvl-good", "中": "lvl-mid", "低": "lvl-bad"}
+    level_cls_3 = {"高": "lvl-good", "中": "lvl-mid", "低": "lvl-bad", "待確認": "lvl-neutral"}
     items = [
         ("🔍 資訊透明度", dims["transparency"]["level"], dims["transparency"]["desc"], level_cls_3.get(dims["transparency"]["level"], "lvl-mid")),
         ("♻️ 材質循環力", dims["circularity"]["level"], dims["circularity"]["desc"], level_cls_3.get(dims["circularity"]["level"], "lvl-mid")),
@@ -1594,10 +1769,10 @@ def render_env_impact_bars(sdata: dict) -> None:
     env = sdata["env"]
     # 耗水量與微塑膠：越低越友善(綠)；分解性與回收度：越易越友善(綠)
     specs = [
-        ("💧 耗水程度", env["water"], {"低": ("lvl-good", 30), "中": ("lvl-mid", 65), "高": ("lvl-bad", 100)}),
-        ("🫧 微塑膠風險", env["microplastic"], {"無": ("lvl-good", 12), "低": ("lvl-good", 30), "中": ("lvl-mid", 65), "高": ("lvl-bad", 100)}),
-        ("🍂 自然分解性", env["biodeg"], {"易": ("lvl-good", 95), "中": ("lvl-mid", 60), "難": ("lvl-bad", 28)}),
-        ("♻️ 循環回收度", env["recyclability"], {"易": ("lvl-good", 95), "中": ("lvl-mid", 60), "難": ("lvl-bad", 28)}),
+        ("💧 耗水程度", env["water"], {"低": ("lvl-good", 30), "中": ("lvl-mid", 65), "高": ("lvl-bad", 100), "待確認": ("lvl-neutral", 15)}),
+        ("🫧 微塑膠風險", env["microplastic"], {"無": ("lvl-good", 12), "低": ("lvl-good", 30), "中": ("lvl-mid", 65), "高": ("lvl-bad", 100), "待確認": ("lvl-neutral", 15)}),
+        ("🍂 自然分解性", env["biodeg"], {"易": ("lvl-good", 95), "中": ("lvl-mid", 60), "難": ("lvl-bad", 28), "待確認": ("lvl-neutral", 15)}),
+        ("♻️ 循環回收度", env["recyclability"], {"易": ("lvl-good", 95), "中": ("lvl-mid", 60), "難": ("lvl-bad", 28), "待確認": ("lvl-neutral", 15)}),
     ]
     st.markdown("<div class='section-mini-title'>🌍 材質環境足跡速覽</div>", unsafe_allow_html=True)
     cols = st.columns(4)
@@ -1652,17 +1827,20 @@ def _render_export_star_svg_row(
 
 
 def _md_inline_to_export_html(text: str) -> str:
-    """安全轉換單行 Markdown 行內語法（先跳脫 HTML，再轉行內程式碼與粗體）"""
-    parts = re.split(r"(`[^`]+`)", text)
-    out: list[str] = []
-    for part in parts:
-        if part.startswith("`") and part.endswith("`") and len(part) >= 2:
-            out.append(f'<code class="exp-code">{html.escape(part[1:-1], quote=False)}</code>')
-        else:
-            esc = html.escape(part, quote=False)
-            esc = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", esc)
-            out.append(esc)
-    return "".join(out)
+    """安全轉換單行 Markdown 行內語法（先抽離反引號程式碼為佔位符，再解析跨過行內碼的粗體並還原）"""
+    code_tokens: list[str] = []
+
+    def _stash_code(m: re.Match) -> str:
+        idx = len(code_tokens)
+        code_tokens.append(f'<code class="exp-code">{html.escape(m.group(1), quote=False)}</code>')
+        return f"\x00CODE{idx}\x00"
+
+    stashed = re.sub(r"`([^`]+)`", _stash_code, text)
+    esc = html.escape(stashed, quote=False)
+    esc = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", esc)
+    for idx, code_html in enumerate(code_tokens):
+        esc = esc.replace(f"\x00CODE{idx}\x00", code_html)
+    return esc
 
 
 def _markdown_report_to_export_html(md_text: str) -> str:
@@ -1765,17 +1943,19 @@ def build_full_markdown_export(
     """組合包含分析時間、10 顆星總評、4 張 KPI、4 大永續維度、4 項環境足跡與報告正文的完整 Markdown 檔"""
     elapsed = float(record.get("elapsed") or 0.0)
     scan_time = str(record.get("time") or "").strip()
+    is_unrated = bool(star_info.get("is_unrated"))
+    is_partial = bool(star_info.get("is_partial"))
     total_s = int(star_info.get("total_stars", 0))
     max_s = int(star_info.get("max_stars", 10))
     is_cert = bool(star_info.get("is_certified"))
     cert_names = str(star_info.get("cert_names", "")).strip()
     cert_note = (
         f"✨ 國際認證璀璨金星加持｜{cert_names}" if (is_cert and cert_names)
-        else ("✨ 國際認證璀璨金星加持" if is_cert else "一般星級顯示・無國際認證不扣分")
+        else ("✨ 國際認證璀璨金星加持" if is_cert else ("未偵測到服飾資訊" if is_unrated else "一般星級顯示・無國際認證不扣分"))
     )
-    r_txt = f"{star_info['risk_stars']}/3★" if star_info.get("risk_stars") is not None else "待判定"
-    e_txt = f"{star_info['eco_stars']}/4★" if star_info.get("eco_stars") is not None else "待判定"
-    c_txt = f"{star_info['rec_stars']}/3★" if star_info.get("rec_stars") is not None else "待判定"
+    r_txt = f"{star_info['risk_stars']}/3★" if star_info.get("risk_stars") is not None else ("未評級" if is_unrated else "暫不評級")
+    e_txt = f"{star_info['eco_stars']}/4★" if star_info.get("eco_stars") is not None else ("未評級" if is_unrated else "暫不評級")
+    c_txt = f"{star_info['rec_stars']}/3★" if star_info.get("rec_stars") is not None else ("未評級" if is_unrated else "暫不評級")
 
     eco = (sdata or {}).get("eco_grade", {"level": "B", "desc": "依材質與認證綜合評估"})
     eco_labels = {
@@ -1783,16 +1963,28 @@ def build_full_markdown_export(
         "B": "👕 B 級｜日常友善",
         "C": "🍂 C 級｜權衡待改善",
         "D": "🪨 D 級｜高環境負擔",
+        "暫不評級": "❓ 暫不評級",
     }
     eco_title = eco_labels.get(str(eco.get("level", "B")).upper(), "👕 B 級｜日常友善")
 
     dims = (sdata or {}).get("dims", {})
     env = (sdata or {}).get("env", {})
 
+    status_line = (
+        f"ℹ️ **未偵測到服飾成分或認證資訊（暫不評級・耗時 {elapsed:.1f} 秒）**"
+        if is_unrated
+        else f"✅ **分析完成（總耗時 {elapsed:.1f} 秒）**"
+    )
+    star_summary_str = (
+        "暫不評級"
+        if is_unrated
+        else (f"暫評 {total_s} / {max_s} 顆星" if is_partial else f"{total_s} / {max_s} 顆星")
+    )
+
     lines = [
         "# 🌿 服飾永續與漂綠檢驗完整報告",
         "",
-        f"✅ **分析完成（總耗時 {elapsed:.1f} 秒）**" + (f"｜檢驗時間：`{scan_time}`" if scan_time else ""),
+        status_line + (f"｜檢驗時間：`{scan_time}`" if scan_time else ""),
     ]
     if record.get("source_url"):
         src_label = record.get("source_url_title") or urllib.parse.urlparse(record["source_url"]).netloc
@@ -1801,7 +1993,7 @@ def build_full_markdown_export(
     lines.extend([
         "",
         "## ⭐ 綜合永續總評",
-        f"- **綜合星級**：**{total_s} / {max_s} 顆星**（{star_info.get('verdict', '')}）",
+        f"- **綜合星級**：**{star_summary_str}**（{star_info.get('verdict', '')}）",
         f"- **認證加分狀態**：{cert_note}",
         f"- **分項星數**：🛡️ 漂綠風險 {r_txt}｜🌿 永續表現 {e_txt}｜♻️ 混紡回收 {c_txt}",
         "",
@@ -1851,17 +2043,30 @@ def _build_export_poster_html(
     elapsed = float(record.get("elapsed") or 0.0)
     scan_time = str(record.get("time") or "").strip()
     is_cert = bool(star_info.get("is_certified"))
+    is_unrated = bool(star_info.get("is_unrated"))
+    is_partial = bool(star_info.get("is_partial"))
     total_s = int(star_info.get("total_stars", 0))
     max_s = int(star_info.get("max_stars", 10))
     cert_names = str(star_info.get("cert_names", "")).strip()
     badge_text = (
         f"✨ 國際認證璀璨金星加持｜{cert_names}" if (is_cert and cert_names)
-        else ("✨ 國際認證璀璨金星加持" if is_cert else "一般星級顯示・無國際認證不扣分")
+        else ("✨ 國際認證璀璨金星加持" if is_cert else ("未偵測到服飾資訊" if is_unrated else "一般星級顯示・無國際認證不扣分"))
     )
-    r_txt = f"{star_info['risk_stars']}/3★" if star_info.get("risk_stars") is not None else "待判定"
-    e_txt = f"{star_info['eco_stars']}/4★" if star_info.get("eco_stars") is not None else "待判定"
-    c_txt = f"{star_info['rec_stars']}/3★" if star_info.get("rec_stars") is not None else "待判定"
-    banner_stars = _render_export_star_svg_row(total_s, max_s, is_cert, px=22)
+    r_txt = f"{star_info['risk_stars']}/3★" if star_info.get("risk_stars") is not None else ("未評級" if is_unrated else "暫不評級")
+    e_txt = f"{star_info['eco_stars']}/4★" if star_info.get("eco_stars") is not None else ("未評級" if is_unrated else "暫不評級")
+    c_txt = f"{star_info['rec_stars']}/3★" if star_info.get("rec_stars") is not None else ("未評級" if is_unrated else "暫不評級")
+
+    if is_unrated:
+        poster_score_html = '<div class="exp-score-num">暫不評級</div>'
+        poster_stars_html = ""
+    elif is_partial:
+        banner_stars = _render_export_star_svg_row(total_s, max_s, is_cert, px=22)
+        poster_score_html = f'<div class="exp-score-num">暫評 {total_s} <span class="exp-score-max">/ {max_s} 顆星</span></div>'
+        poster_stars_html = f"<div>{banner_stars}</div>"
+    else:
+        banner_stars = _render_export_star_svg_row(total_s, max_s, is_cert, px=22)
+        poster_score_html = f'<div class="exp-score-num">{total_s} <span class="exp-score-max">/ {max_s} 顆星</span></div>'
+        poster_stars_html = f"<div>{banner_stars}</div>"
 
     eco = (sdata or {}).get("eco_grade", {"level": "B", "desc": "依材質與認證綜合評估"})
     eco_map = {
@@ -1869,12 +2074,15 @@ def _build_export_poster_html(
         "B": ("👕 B 級｜日常友善", eco.get("desc", ""), "risk-b"),
         "C": ("🍂 C 級｜權衡待改善", eco.get("desc", ""), "risk-mid"),
         "D": ("🪨 D 級｜高環境負擔", eco.get("desc", ""), "risk-high"),
+        "暫不評級": ("❓ 暫不評級", eco.get("desc", ""), "risk-neutral"),
     }
     eco_card = eco_map.get(str(eco.get("level", "B")).upper(), ("👕 B 級｜日常友善", eco.get("desc", ""), "risk-b"))
 
     def _kpi_star_line(filled: int | None, total: int) -> str:
+        if filled is None:
+            return '<div class="exp-kpi-stars"><span class="exp-cert-fx is-standard">暫不評級（資訊不足）</span></div>'
         row = _render_export_star_svg_row(filled, total, is_cert, px=15)
-        num_txt = f"{filled} / {total} 顆星" if filled is not None else "待判定"
+        num_txt = f"{filled} / {total} 顆星"
         return f'<div class="exp-kpi-stars">{row}<span class="exp-kpi-star-num">{html.escape(num_txt)}</span></div>'
 
     cert_fx = (
@@ -1900,7 +2108,7 @@ def _build_export_poster_html(
     )
 
     dims = (sdata or {}).get("dims", {})
-    lvl_cls_3 = {"高": "lvl-good", "中": "lvl-mid", "低": "lvl-bad"}
+    lvl_cls_3 = {"高": "lvl-good", "中": "lvl-mid", "低": "lvl-bad", "待確認": "lvl-neutral"}
     dim_specs = [
         ("🔍 資訊透明度", dims.get("transparency", {}).get("level", "高"), dims.get("transparency", {}).get("desc", ""), lvl_cls_3.get(dims.get("transparency", {}).get("level", "高"), "lvl-mid")),
         ("♻️ 材質循環力", dims.get("circularity", {}).get("level", "中"), dims.get("circularity", {}).get("desc", ""), lvl_cls_3.get(dims.get("circularity", {}).get("level", "中"), "lvl-mid")),
@@ -1923,10 +2131,10 @@ def _build_export_poster_html(
 
     env = (sdata or {}).get("env", {})
     env_specs = [
-        ("💧 耗水程度", env.get("water", {"level": "中", "desc": ""}), {"低": ("lvl-good", 30), "中": ("lvl-mid", 65), "高": ("lvl-bad", 100)}),
-        ("🫧 微塑膠風險", env.get("microplastic", {"level": "中", "desc": ""}), {"無": ("lvl-good", 12), "低": ("lvl-good", 30), "中": ("lvl-mid", 65), "高": ("lvl-bad", 100)}),
-        ("🍂 自然分解性", env.get("biodeg", {"level": "中", "desc": ""}), {"易": ("lvl-good", 95), "中": ("lvl-mid", 60), "難": ("lvl-bad", 28)}),
-        ("♻️ 循環回收度", env.get("recyclability", {"level": "中", "desc": ""}), {"易": ("lvl-good", 95), "中": ("lvl-mid", 60), "難": ("lvl-bad", 28)}),
+        ("💧 耗水程度", env.get("water", {"level": "中", "desc": ""}), {"低": ("lvl-good", 30), "中": ("lvl-mid", 65), "高": ("lvl-bad", 100), "待確認": ("lvl-neutral", 15)}),
+        ("🫧 微塑膠風險", env.get("microplastic", {"level": "中", "desc": ""}), {"無": ("lvl-good", 12), "低": ("lvl-good", 30), "中": ("lvl-mid", 65), "高": ("lvl-bad", 100), "待確認": ("lvl-neutral", 15)}),
+        ("🍂 自然分解性", env.get("biodeg", {"level": "中", "desc": ""}), {"易": ("lvl-good", 95), "中": ("lvl-mid", 60), "難": ("lvl-bad", 28), "待確認": ("lvl-neutral", 15)}),
+        ("♻️ 循環回收度", env.get("recyclability", {"level": "中", "desc": ""}), {"易": ("lvl-good", 95), "中": ("lvl-mid", 60), "難": ("lvl-bad", 28), "待確認": ("lvl-neutral", 15)}),
     ]
     env_html_parts: list[str] = []
     for title, item, style_map in env_specs:
@@ -1964,11 +2172,16 @@ def _build_export_poster_html(
     banner_cls = "exp-star-banner is-certified" if is_cert else "exp-star-banner"
     badge_cls = "exp-cert-badge is-radiant" if is_cert else "exp-cert-badge is-standard"
     time_badge = f'<span class="exp-time-pill">檢驗時間 {html.escape(scan_time)}</span>' if scan_time else ""
+    status_bar_text = (
+        f'ℹ️ 未偵測到服飾成分或認證資訊（暫不評級・耗時 <strong>{elapsed:.1f}</strong> 秒）'
+        if is_unrated
+        else f'✅ 分析完成（總耗時 <strong>{elapsed:.1f}</strong> 秒）'
+    )
 
     return f"""
     <div class="exp-wrap">
       <div class="exp-status-bar">
-        <div class="exp-status-left">✅ 分析完成（總耗時 <strong>{elapsed:.1f}</strong> 秒）</div>
+        <div class="exp-status-left">{status_bar_text}</div>
         {time_badge}
       </div>
       {src_html}
@@ -1979,8 +2192,8 @@ def _build_export_poster_html(
           <span class="{badge_cls}">{html.escape(badge_text)}</span>
         </div>
         <div class="exp-banner-main">
-          <div class="exp-score-num">{total_s} <span class="exp-score-max">/ {max_s} 顆星</span></div>
-          <div>{banner_stars}</div>
+          {poster_score_html}
+          {poster_stars_html}
           <span class="exp-verdict">{html.escape(str(star_info.get("verdict", "")))}</span>
         </div>
         <div class="exp-sub-pills">
@@ -2163,6 +2376,7 @@ def render_report_png_export_button(
   .exp-bar-fill.lvl-good {{ background: #4B7D73; }}
   .exp-bar-fill.lvl-mid {{ background: #D1983D; }}
   .exp-bar-fill.lvl-bad {{ background: #C44E4E; }}
+  .exp-bar-fill.lvl-neutral {{ background: #B8BFC6; }}
 
   .exp-report-card {{
     background: #FAF8F4; border: 1px solid rgba(42, 49, 56, 0.12);
@@ -2589,9 +2803,14 @@ def render_report_dashboard(record: dict) -> None:
     sdata = record.get("sustain_data") or parse_sustain_data("", report_text, sections, kpi, is_online_mode)
     if "eco_grade" not in sdata:
         sdata = {**sdata, "eco_grade": parse_sustain_data("", report_text, sections, kpi, is_online_mode)["eco_grade"]}
+    kpi = sync_kpi_with_sustain_data(kpi, sdata)
+    star_info = compute_star_rating(kpi, sdata)
 
     top_l, top_r = st.columns([3, 1.2])
-    top_l.success(f"✅ 分析完成（總耗時 **{elapsed:.1f}** 秒）")
+    if star_info.get("is_unrated"):
+        top_l.info(f"ℹ️ 未偵測到服飾成分或認證資訊（暫不評級・耗時 **{elapsed:.1f}** 秒）")
+    else:
+        top_l.success(f"✅ 分析完成（總耗時 **{elapsed:.1f}** 秒）")
     if top_r.button("📖 查看評分說明", use_container_width=True):
         open_scoring_guide_dialog()
     if record.get("source_url"):
@@ -2600,7 +2819,6 @@ def render_report_dashboard(record: dict) -> None:
     if record.get("truncated"):
         st.warning("⚠️ 本次報告內容較長，末尾可能受限於單次輸出上限而略微截斷；建議可重新分析或精簡輸入文字。")
 
-    star_info = compute_star_rating(kpi, sdata)
     render_star_summary_banner(star_info)
     render_kpi_cards(kpi, sdata, star_info)
     render_sustain_dimensions(sdata)
@@ -2655,11 +2873,13 @@ def render_report_dashboard(record: dict) -> None:
                     key=f"dl_md_tab_{record.get('id', file_ts)}",
                 )
     else:
-        render_env_impact_bars(sdata)
+        if not star_info.get("is_unrated"):
+            render_env_impact_bars(sdata)
         st.markdown(report_text)
         render_seller_question_box(sdata, is_online_mode)
-        render_wear_longevity_calculator(record["id"])
-        render_taiwan_disposal_guide(kpi)
+        if not star_info.get("is_unrated"):
+            render_wear_longevity_calculator(record["id"])
+            render_taiwan_disposal_guide(kpi)
         st.markdown("<div style='height:8px'></div>", unsafe_allow_html=True)
         dl_col1, dl_col2 = st.columns([1.15, 1])
         with dl_col1:
@@ -3050,6 +3270,7 @@ def run_ai_analysis(
         parsed_sections = parse_report_sections(clean_final)
         parsed_kpi = extract_kpi_summary(clean_final, parsed_sections)
         sustain_data = parse_sustain_data(full_text, clean_final, parsed_sections, parsed_kpi, is_online_mode)
+        parsed_kpi = sync_kpi_with_sustain_data(parsed_kpi, sustain_data)
         preview = clean_final[:150]
         dot = "🔴" if "🔴" in preview else ("🟡" if "🟡" in preview else ("🟢" if "🟢" in preview else "⚪"))
         default_tag = "網購規格快篩" if is_online_mode else "水洗標單獨體檢"
@@ -4448,6 +4669,7 @@ section[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!i
 .env-bar-fill.lvl-good{background:linear-gradient(90deg,#3E6B62,#5B8C82)}
 .env-bar-fill.lvl-mid{background:linear-gradient(90deg,#C58B32,#DFAA54)}
 .env-bar-fill.lvl-bad{background:linear-gradient(90deg,#B84242,#D96060)}
+.env-bar-fill.lvl-neutral{background:#B8BFC6}
 
 .seller-box{border-left:3px solid #4A6F68!important;border-radius:12px;padding:.8rem 1rem;margin:.9rem 0 .45rem}
 .seller-box-title{font-size:.9rem;font-weight:700;color:#2C524B;margin-bottom:.2rem}
