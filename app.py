@@ -19,6 +19,7 @@ import urllib.request
 import urllib.robotparser
 import xml.etree.ElementTree as ET
 import zipfile
+from datetime import datetime, timedelta, timezone
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
@@ -28,6 +29,14 @@ import streamlit.components.v1 as components
 
 # --- 核心常數設定 ---
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+_TW_TZ = timezone(timedelta(hours=8))
+
+
+def _now_tw_str(fmt: str = "%H:%M:%S") -> str:
+    """取得台灣標準時間（UTC+8）格式化字串，避免雲端伺服器 UTC 時區差 8 小時"""
+    return datetime.now(_TW_TZ).strftime(fmt)
+
+
 MODELS_TO_TRY = ("gemini-3.8-flash", "gemini-3.5-flash")
 THINKING_BUDGET = -1  # -1 表示自動思考模式（由模型依圖文複雜度動態決定）
 MAX_OUTPUT_TOKENS = 8192  # 預留自動思考與完整白話報告空間，避免最後一區被思考耗盡截斷
@@ -469,7 +478,7 @@ def save_cloud_record(sb_url: str, sb_key: str, username: str, rec: dict) -> tup
     payload = {
         "username": username,
         "record_id": int(rec.get("id") or int(time.time() * 1000)),
-        "scan_time": str(rec.get("time") or time.strftime("%H:%M:%S")),
+        "scan_time": str(rec.get("time") or _now_tw_str("%H:%M:%S")),
         "label": str(rec.get("label") or "檢驗紀錄"),
         "report": str(rec.get("report") or ""),
         "elapsed": float(rec.get("elapsed") or 0.0),
@@ -2008,7 +2017,7 @@ def render_report_png_export_button(
 ) -> None:
     """渲染純前端高畫質長截圖匯出按鈕（將分析完成狀態、評分卡片、永續維度、足跡條與完整報告一鍵存成 PNG）"""
     poster_inner = _build_export_poster_html(record, report_text, kpi, sdata, star_info)
-    file_ts = re.sub(r"[^0-9]", "", str(record.get("time", ""))) or time.strftime("%H%M%S")
+    file_ts = re.sub(r"[^0-9]", "", str(record.get("time", ""))) or _now_tw_str("%H%M%S")
     png_filename_js = json.dumps(f"服飾永續檢驗報告_{file_ts}.png", ensure_ascii=False)
     rec_uid = re.sub(r"[^0-9a-zA-Z_-]", "", str(record.get("id", "0")))
     btn_id = f"gwPngBtn_{rec_uid}"
@@ -2600,7 +2609,7 @@ def render_report_dashboard(record: dict) -> None:
     has_sec2 = 2 in sections
     has_core_tabs = len(sections) >= 4 and all(k in sections for k in (1, 3, 4, 5))
 
-    file_ts = re.sub(r"[^0-9]", "", str(record.get("time", ""))) or time.strftime("%H%M%S")
+    file_ts = re.sub(r"[^0-9]", "", str(record.get("time", ""))) or _now_tw_str("%H%M%S")
     full_md = build_full_markdown_export(record, report_text, kpi, sdata, star_info)
 
     if has_core_tabs:
@@ -3053,7 +3062,7 @@ def run_ai_analysis(
         snippet = raw_sn[:14] + ("…" if len(raw_sn) > 14 else "")
         return {
             "id": int(time.time() * 1000),
-            "time": time.strftime("%H:%M:%S"),
+            "time": _now_tw_str("%H:%M:%S"),
             "label": f"{dot} {snippet}",
             "report": clean_final,
             "elapsed": total_elapsed,

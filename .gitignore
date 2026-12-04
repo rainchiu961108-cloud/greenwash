@@ -26,6 +26,7 @@ desktop.ini
 
 # === 本機 AI 對話紀錄備份（僅保留於本機，不上傳至 GitHub）===
 chat_backups/
+test_labels/
 
 # === 選用：若未來改用 Git 記錄歷史版本，可取消下方註解以排除舊手動備份與 AI 技能快取 ===
 # backups/
