@@ -2028,7 +2028,7 @@ def render_report_png_export_button(
   }}
   .exp-btn {{
     width: 100%; height: 42px; box-sizing: border-box;
-    border-radius: 10px;
+    border-radius: 999px;
     border: 1px solid rgba(74, 111, 104, 0.36);
     background: linear-gradient(135deg, #2C524B 0%, #3E6B62 100%);
     color: #FFFFFF; font-size: 14px; font-weight: 700; letter-spacing: .2px;
@@ -2631,6 +2631,8 @@ def render_report_dashboard(record: dict) -> None:
             render_wear_longevity_calculator(record["id"])
             render_taiwan_disposal_guide(kpi)
         with tab5:
+            st.markdown(report_text)
+            st.markdown("<div style='height:8px'></div>", unsafe_allow_html=True)
             dl_col1, dl_col2 = st.columns([1.15, 1])
             with dl_col1:
                 render_report_png_export_button(record, report_text, kpi, sdata, star_info)
@@ -2643,9 +2645,13 @@ def render_report_dashboard(record: dict) -> None:
                     use_container_width=True,
                     key=f"dl_md_tab_{record.get('id', file_ts)}",
                 )
-            st.markdown(report_text)
     else:
         render_env_impact_bars(sdata)
+        st.markdown(report_text)
+        render_seller_question_box(sdata, is_online_mode)
+        render_wear_longevity_calculator(record["id"])
+        render_taiwan_disposal_guide(kpi)
+        st.markdown("<div style='height:8px'></div>", unsafe_allow_html=True)
         dl_col1, dl_col2 = st.columns([1.15, 1])
         with dl_col1:
             render_report_png_export_button(record, report_text, kpi, sdata, star_info)
@@ -2658,10 +2664,6 @@ def render_report_dashboard(record: dict) -> None:
                 use_container_width=True,
                 key=f"dl_md_flat_{record.get('id', file_ts)}",
             )
-        st.markdown(report_text)
-        render_seller_question_box(sdata, is_online_mode)
-        render_wear_longevity_calculator(record["id"])
-        render_taiwan_disposal_guide(kpi)
         with st.expander("📖 什麼是 🔴 高風險／🟡 中風險／🟢 低風險？（風險評級標準說明）"):
             render_scoring_guide(compact=True)
         with st.expander("📖 什麼是第一級／第二級／第三級？（混紡回收難度分級說明）"):
