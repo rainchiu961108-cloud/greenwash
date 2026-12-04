@@ -34,10 +34,10 @@ MAX_OUTPUT_TOKENS = 8192  # 預留自動思考與完整白話報告空間，避�
 KB_FOLDER = os.path.join(BASE_DIR, "kb_docs")
 KB_CHUNK_SIZE = 350
 KB_PER_FILE_LIMIT = 1800  # 3 份合計約 5,400 字，降低免費版伺服器輸入負載與拒絕機率
-IMG_MAX_SIZE = (512, 512)
-IMG_FALLBACK_SIZE = (448, 448)
-IMG_JPEG_QUALITY = 65
-IMG_TARGET_MAX_BYTES = 40 * 1024  # 單圖上限 40KB，超過自動二次輕量化
+IMG_MAX_SIZE = (1280, 1280)
+IMG_FALLBACK_SIZE = (960, 960)
+IMG_JPEG_QUALITY = 84
+IMG_TARGET_MAX_BYTES = 180 * 1024  # 單圖上限 180KB，保留微小洗標符號清晰度，超過自動二次輕量化
 MAX_IMAGES = 6
 MAX_CLAIM_CHARS = 1500
 STREAM_UPDATE_INTERVAL = 0.12  # 串流畫面節流間隔（秒），減少瀏覽器頻繁重繪
@@ -104,6 +104,9 @@ BRAND_EMBLEM_NAV_HTML = (
 BRAND_EMBLEM_TIMER_HTML = (
     f'<img src="{_make_brand_emblem_uri("#2D4C46", "#B8822E")}" '
     'width="20" height="20" style="display:block;object-fit:contain;" alt="" />'
+)
+_TIER_PRACTICAL_RE = re.compile(
+    r"(?:實務(?:上)?(?:仍|應)?(?:屬於|判定為?|列為|歸類為?|屬)|最終(?:判定為?|歸類為?|屬於))[^。\n]{0,16}(第[一二三]級)"
 )
 _TIER_EXPLICIT_RE = re.compile(r"(?:屬於|判定為?|列為|歸類為?|屬)[^。\n]{0,14}(第[一二三]級)")
 _TIER_ANY_RE = re.compile(r"(第[一二三]級)")
@@ -172,6 +175,11 @@ BASE_SYSTEM_PROMPT = """你是專業的「服飾消費品漂綠審查員」。�
    - **防漏截誤判與自動過濾雜訊**：
      - 若上傳圖片包含無關之穿搭模特照、尺寸表或評價，請自動略過雜訊、專心判讀含材質／認證／宣傳之畫面；若全部圖片均無相關資訊，請友善提醒使用者改截成分或規格區。
      - 當沒看到產地、水洗標或認證證書時，請使用客觀措辭「**目前提供之畫面尚未見……**」，絕不直接武斷指控賣家刻意隱瞞；若文案有提及認證（如 GRS）但圖片未附上證書，請於第 1 區或第 4 區加註一句「📸 **防誤判補件提醒**：建議確認賣場頁面下方是否另有附證書或產地標示，補截重測結果會更精準」。
+9. **洗標精準判讀、材料科學與台灣視角防呆（極重要）**：
+   - **洗標逐一核對與零矛盾**：逐一確認圖片中所有洗滌圖示與文字（水盆內有無手掌、熨斗有無打叉或下方墊布波浪線、圓圈 `P` 下方有無橫線、晾乾方框左上角有無陰涼處斜線），嚴禁腦補未標示之水溫（如 40°C）或漏看「勿熨燙」；若圖示與文字矛盾（如英文寫 `HAND WASH` 但水盆無手掌），須明確指出；第 5 區洗護建議不得違反圖片洗標限制（標示手洗且不可脫水時，不得建議機洗）。
+   - **材料與洗護科學精準度**：彈性纖維（Spandex / Elastane）為**極不耐高溫**（約 200°C 即熱裂解，低於聚酯熔點）而非耐高溫；聚酯纖維本身耐熱不易縮水，避免烘乾係為保護印花／塗層／排汗助劑；螢光增白劑會使淺色天然布料偏藍白或色調走樣形成色斑，而非泛黃；含 PU 仿皮塗層之拼接衣物嚴禁盲目建議傳統四氯乙烯乾洗（易硬化龜裂脫皮），未見洗標時須提醒查核第二聯洗標並改由專業洗衣評估精緻濕洗或局部清潔。
+   - **貼身複合內著實務回收判定**：胸罩等含鋼圈、泡棉罩杯、背鉤與彈性肩帶且受台灣衛生規範限制之貼身內著，即使主布標示 100% 單一纖維，第 3 區須明確判定「**實務屬第三級（含不可拆異質配件與衛生限制，實務不可回收）**」（可補充說明主布理論上為單一材質）。
+   - **台灣消費視角與法規審慎表述**：運輸距離一律以台灣消費者視角評估（美國製造對台灣即屬跨洲遠洋運輸；中國大陸內銷標籤不可自行推論「經海運進口」）；僅拍到領標或屬非商業販售之賽事／活動贈品時，不可武斷直接定罪違法，須註明「目前畫面未見法定中文成分標，請確認內側縫是否另有洗標（若屬市售商品須符合台灣《服飾標示基準》，純無償活動贈品則依實務適用條件而定）」；提及 GOTS（Organic ≥95%、Made with 70–94%，適用各類有機天然纖維）與 GRS（≥20% 認證、≥50% 始得印製終端標誌）須維持門檻正確。
 
 請用繁體中文依以下架構輸出報告：
 
@@ -527,7 +535,7 @@ def get_genai_client(api_key: str, timeout_ms: int) -> genai.Client:
 
 @st.cache_data(show_spinner=False, max_entries=16)
 def compress_image(raw_bytes: bytes) -> bytes:
-    """於記憶體內自動轉正、縮放並壓縮為輕量 JPEG（不寫入硬碟、超過 40KB 自動二次減肥）"""
+    """於記憶體內自動轉正、縮放並壓縮為輕量 JPEG（不寫入硬碟、超過 180KB 自動二次輕量化）"""
     with Image.open(io.BytesIO(raw_bytes)) as img:
         img = ImageOps.exif_transpose(img).convert("RGB")
         img.thumbnail(IMG_MAX_SIZE)
@@ -537,7 +545,7 @@ def compress_image(raw_bytes: bytes) -> bytes:
         if len(data) > IMG_TARGET_MAX_BYTES:
             img.thumbnail(IMG_FALLBACK_SIZE)
             with io.BytesIO() as buf:
-                img.save(buf, format="JPEG", quality=52, optimize=True)
+                img.save(buf, format="JPEG", quality=74, optimize=True)
                 data = buf.getvalue()
         return data
 
@@ -1113,9 +1121,9 @@ def extract_kpi_summary(report_text: str, sections: dict[int, str]) -> dict[str,
     else:
         risk = ("⚪ 已完成", "請見下方各面向詳細查核結果", "risk-neutral")
 
-    # 2. 混紡回收分級
+    # 2. 混紡回收分級（優先採實務最終判定，避免理論單一純質但實務含鋼圈／泡棉無法拆解時誤給滿星）
     sec3 = sections.get(3, report_text)
-    m_tier = _TIER_EXPLICIT_RE.search(sec3) or _TIER_ANY_RE.search(sec3)
+    m_tier = _TIER_PRACTICAL_RE.search(sec3) or _TIER_EXPLICIT_RE.search(sec3) or _TIER_ANY_RE.search(sec3)
     tier_map = {
         "第一級": ("♻️ 第一級", "100% 單一純質・可閉環回收", "risk-low"),
         "第二級": ("🔄 第二級", "同屬性混紡・多屬降級回收", "risk-mid"),
@@ -1603,6 +1611,692 @@ def render_env_impact_bars(sdata: dict) -> None:
     st.markdown("<div style='height:8px'></div>", unsafe_allow_html=True)
 
 
+def _render_export_star_svg_row(
+    filled: int | None,
+    total: int,
+    is_certified: bool,
+    px: int = 20,
+) -> str:
+    """產生專供 html2canvas 穩定繪製的內嵌靜態向量星級列（行內屬性著色、無 CSS 濾鏡）"""
+    stars: list[str] = []
+    for idx in range(total):
+        is_on = filled is not None and idx < filled
+        if is_on and is_certified:
+            body_attr = 'fill="#F6BA1E" stroke="#C27605" stroke-width="1.05" stroke-linejoin="round"'
+            shine = '<path d="M12 2.9l2.45 5.15 5.45.72-4.05 3.8.98 5.43L12 15.35V2.9z" fill="#FFF8CC" fill-opacity="0.84"/>'
+        elif is_on:
+            body_attr = 'fill="#A89472" stroke="#806D4E" stroke-width="1.1" stroke-linejoin="round"'
+            shine = ""
+        elif is_certified:
+            body_attr = 'fill="rgba(205,152,32,0.18)" stroke="rgba(198,140,18,0.32)" stroke-width="1" stroke-linejoin="round"'
+            shine = ""
+        else:
+            body_attr = 'fill="rgba(42,49,56,0.13)" stroke="rgba(42,49,56,0.18)" stroke-width="1" stroke-linejoin="round"'
+            shine = ""
+        stars.append(
+            f'<svg width="{px}" height="{px}" viewBox="0 0 24 24" style="display:inline-block;vertical-align:middle;flex-shrink:0;">'
+            f'<path d="M12 2.4l2.92 6.08 6.68.88-4.88 4.66 1.22 6.64L12 17.46l-5.94 3.2 1.22-6.64L2.4 9.36l6.68-.88L12 2.4z" {body_attr}/>'
+            f"{shine}</svg>"
+        )
+    gap = "4px" if px >= 18 else "2px"
+    return f'<span style="display:inline-flex;align-items:center;gap:{gap};vertical-align:middle;">{"".join(stars)}</span>'
+
+
+def _md_inline_to_export_html(text: str) -> str:
+    """安全轉換單行 Markdown 行內語法（先跳脫 HTML，再轉行內程式碼與粗體）"""
+    parts = re.split(r"(`[^`]+`)", text)
+    out: list[str] = []
+    for part in parts:
+        if part.startswith("`") and part.endswith("`") and len(part) >= 2:
+            out.append(f'<code class="exp-code">{html.escape(part[1:-1], quote=False)}</code>')
+        else:
+            esc = html.escape(part, quote=False)
+            esc = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", esc)
+            out.append(esc)
+    return "".join(out)
+
+
+def _markdown_report_to_export_html(md_text: str) -> str:
+    """純 Python 將報告 Markdown 轉為排版整齊的靜態 HTML（支援標題、表格、多層清單與分隔線）"""
+    lines = (md_text or "").splitlines()
+    buf: list[str] = []
+    i = 0
+    n = len(lines)
+    while i < n:
+        raw = lines[i]
+        stripped = raw.strip()
+        if not stripped:
+            i += 1
+            continue
+        if re.match(r"^(?:---|___|\*\*\*)$", stripped):
+            buf.append('<hr class="exp-hr" />')
+            i += 1
+            continue
+        m_h = re.match(r"^(#{2,4})\s+(.+)$", stripped)
+        if m_h:
+            lvl = len(m_h.group(1))
+            tag = f"h{lvl}"
+            buf.append(f'<{tag} class="exp-{tag}">{_md_inline_to_export_html(m_h.group(2))}</{tag}>')
+            i += 1
+            continue
+        # Markdown 表格
+        if stripped.startswith("|") and stripped.endswith("|") and i + 1 < n:
+            next_s = lines[i + 1].strip()
+            if next_s.startswith("|") and re.match(r"^\|[\s:\-\|]+\|$", next_s):
+                headers = [c.strip() for c in stripped.strip("|").split("|")]
+                ths = "".join(f"<th>{_md_inline_to_export_html(h)}</th>" for h in headers)
+                rows_html: list[str] = []
+                i += 2
+                while i < n:
+                    rs = lines[i].strip()
+                    if not (rs.startswith("|") and rs.endswith("|")):
+                        break
+                    cols = [c.strip() for c in rs.strip("|").split("|")]
+                    while len(cols) < len(headers):
+                        cols.append("")
+                    tds = "".join(f"<td>{_md_inline_to_export_html(c)}</td>" for c in cols[: len(headers)])
+                    rows_html.append(f"<tr>{tds}</tr>")
+                    i += 1
+                buf.append(
+                    f'<table class="exp-table"><thead><tr>{ths}</tr></thead>'
+                    f'<tbody>{"".join(rows_html)}</tbody></table>'
+                )
+                continue
+        # 有序清單
+        m_ol = re.match(r"^(\s*)(\d+)\.\s+(.+)$", raw)
+        if m_ol:
+            indent_cls = " is-sub" if len(m_ol.group(1)) >= 2 else ""
+            num = html.escape(m_ol.group(2))
+            buf.append(
+                f'<div class="exp-list-row{indent_cls}">'
+                f'<span class="exp-list-num">{num}.</span>'
+                f'<div class="exp-list-body">{_md_inline_to_export_html(m_ol.group(3))}</div>'
+                f"</div>"
+            )
+            i += 1
+            continue
+        # 無序清單
+        m_ul = re.match(r"^(\s*)[-*•]\s+(.+)$", raw)
+        if m_ul:
+            indent_cls = " is-sub" if len(m_ul.group(1)) >= 2 else ""
+            buf.append(
+                f'<div class="exp-list-row{indent_cls}">'
+                f'<span class="exp-list-dot">•</span>'
+                f'<div class="exp-list-body">{_md_inline_to_export_html(m_ul.group(2))}</div>'
+                f"</div>"
+            )
+            i += 1
+            continue
+        # 一般段落（合併連續非空純文字行）
+        para_lines = [stripped]
+        i += 1
+        while i < n:
+            nxt = lines[i]
+            nxt_s = nxt.strip()
+            if (
+                not nxt_s
+                or re.match(r"^(?:---|___|\*\*\*|#{2,4}\s)", nxt_s)
+                or (nxt_s.startswith("|") and nxt_s.endswith("|"))
+                or re.match(r"^\s*(?:\d+\.|[-*•])\s+", nxt)
+            ):
+                break
+            para_lines.append(nxt_s)
+            i += 1
+        buf.append(f'<p class="exp-p">{"<br/>".join(_md_inline_to_export_html(x) for x in para_lines)}</p>')
+    return "\n".join(buf)
+
+
+def build_full_markdown_export(
+    record: dict,
+    report_text: str,
+    kpi: dict[str, tuple[str, str, str]],
+    sdata: dict,
+    star_info: dict,
+) -> str:
+    """組合包含分析時間、10 顆星總評、4 張 KPI、4 大永續維度、4 項環境足跡與報告正文的完整 Markdown 檔"""
+    elapsed = float(record.get("elapsed") or 0.0)
+    scan_time = str(record.get("time") or "").strip()
+    total_s = int(star_info.get("total_stars", 0))
+    max_s = int(star_info.get("max_stars", 10))
+    is_cert = bool(star_info.get("is_certified"))
+    cert_names = str(star_info.get("cert_names", "")).strip()
+    cert_note = (
+        f"✨ 國際認證璀璨金星加持｜{cert_names}" if (is_cert and cert_names)
+        else ("✨ 國際認證璀璨金星加持" if is_cert else "一般星級顯示・無國際認證不扣分")
+    )
+    r_txt = f"{star_info['risk_stars']}/3★" if star_info.get("risk_stars") is not None else "待判定"
+    e_txt = f"{star_info['eco_stars']}/4★" if star_info.get("eco_stars") is not None else "待判定"
+    c_txt = f"{star_info['rec_stars']}/3★" if star_info.get("rec_stars") is not None else "待判定"
+
+    eco = (sdata or {}).get("eco_grade", {"level": "B", "desc": "依材質與認證綜合評估"})
+    eco_labels = {
+        "A": "🏅 A 級｜標竿永續",
+        "B": "👕 B 級｜日常友善",
+        "C": "🍂 C 級｜權衡待改善",
+        "D": "🪨 D 級｜高環境負擔",
+    }
+    eco_title = eco_labels.get(str(eco.get("level", "B")).upper(), "👕 B 級｜日常友善")
+
+    dims = (sdata or {}).get("dims", {})
+    env = (sdata or {}).get("env", {})
+
+    lines = [
+        "# 🌿 服飾永續與漂綠檢驗完整報告",
+        "",
+        f"✅ **分析完成（總耗時 {elapsed:.1f} 秒）**" + (f"｜檢驗時間：`{scan_time}`" if scan_time else ""),
+    ]
+    if record.get("source_url"):
+        src_label = record.get("source_url_title") or urllib.parse.urlparse(record["source_url"]).netloc
+        lines.append(f"🌐 **直接讀取商品網頁**：{src_label}")
+
+    lines.extend([
+        "",
+        "## ⭐ 綜合永續總評",
+        f"- **綜合星級**：**{total_s} / {max_s} 顆星**（{star_info.get('verdict', '')}）",
+        f"- **認證加分狀態**：{cert_note}",
+        f"- **分項星數**：🛡️ 漂綠風險 {r_txt}｜🌿 永續表現 {e_txt}｜♻️ 混紡回收 {c_txt}",
+        "",
+        "## 📋 4 項體檢總覽卡",
+        f"- **漂綠風險評級**：{kpi['risk'][0]}（{r_txt}）— {kpi['risk'][1]}",
+        f"- **永續表現分級**：{eco_title}（{e_txt}）— {eco.get('desc', '')}",
+        f"- **混紡回收分級**：{kpi['recycling'][0]}（{c_txt}）— {kpi['recycling'][1]}",
+        f"- **國際認證（加分項）**：{kpi['certs'][0]} — {kpi['certs'][1]}",
+        "",
+        "## ♻️ 4 大永續體檢維度",
+        f"- **🔍 資訊透明度**：`{dims.get('transparency', {}).get('level', '高')}` — {dims.get('transparency', {}).get('desc', '')}",
+        f"- **♻️ 材質循環力**：`{dims.get('circularity', {}).get('level', '中')}` — {dims.get('circularity', {}).get('desc', '')}",
+        f"- **🛡️ 誠實無漂綠**：`{dims.get('honesty', {}).get('level', '高')}` — {dims.get('honesty', {}).get('desc', '')}",
+        f"- **🏅 認證加分項**：`{'已獲背書' if dims.get('cert_bonus', {}).get('level') == '有' else '無標章・加分項'}` — {dims.get('cert_bonus', {}).get('desc', '')}",
+        "",
+        "## 🌍 材質環境足跡速覽",
+        f"- **💧 耗水程度**：`{env.get('water', {}).get('level', '中')}` — {env.get('water', {}).get('desc', '')}",
+        f"- **🫧 微塑膠風險**：`{env.get('microplastic', {}).get('level', '中')}` — {env.get('microplastic', {}).get('desc', '')}",
+        f"- **🍂 自然分解性**：`{env.get('biodeg', {}).get('level', '中')}` — {env.get('biodeg', {}).get('desc', '')}",
+        f"- **♻️ 循環回收度**：`{env.get('recyclability', {}).get('level', '中')}` — {env.get('recyclability', {}).get('desc', '')}",
+        "",
+        "---",
+        "",
+        report_text.strip(),
+    ])
+    seller_q = str((sdata or {}).get("seller_question") or "").strip()
+    if seller_q:
+        lines.extend([
+            "",
+            "---",
+            "",
+            "### 💬 建議私訊賣家提問範本",
+            "",
+            f"> {seller_q}",
+        ])
+    return "\n".join(lines).strip() + "\n"
+
+
+def _build_export_poster_html(
+    record: dict,
+    report_text: str,
+    kpi: dict[str, tuple[str, str, str]],
+    sdata: dict,
+    star_info: dict,
+) -> str:
+    """組合與畫面風格一致、從「分析完成」至「完整報告」的 1040px 寬版靜態海報 HTML（不含評分說明按鈕）"""
+    elapsed = float(record.get("elapsed") or 0.0)
+    scan_time = str(record.get("time") or "").strip()
+    is_cert = bool(star_info.get("is_certified"))
+    total_s = int(star_info.get("total_stars", 0))
+    max_s = int(star_info.get("max_stars", 10))
+    cert_names = str(star_info.get("cert_names", "")).strip()
+    badge_text = (
+        f"✨ 國際認證璀璨金星加持｜{cert_names}" if (is_cert and cert_names)
+        else ("✨ 國際認證璀璨金星加持" if is_cert else "一般星級顯示・無國際認證不扣分")
+    )
+    r_txt = f"{star_info['risk_stars']}/3★" if star_info.get("risk_stars") is not None else "待判定"
+    e_txt = f"{star_info['eco_stars']}/4★" if star_info.get("eco_stars") is not None else "待判定"
+    c_txt = f"{star_info['rec_stars']}/3★" if star_info.get("rec_stars") is not None else "待判定"
+    banner_stars = _render_export_star_svg_row(total_s, max_s, is_cert, px=22)
+
+    eco = (sdata or {}).get("eco_grade", {"level": "B", "desc": "依材質與認證綜合評估"})
+    eco_map = {
+        "A": ("🏅 A 級｜標竿永續", eco.get("desc", ""), "risk-low"),
+        "B": ("👕 B 級｜日常友善", eco.get("desc", ""), "risk-b"),
+        "C": ("🍂 C 級｜權衡待改善", eco.get("desc", ""), "risk-mid"),
+        "D": ("🪨 D 級｜高環境負擔", eco.get("desc", ""), "risk-high"),
+    }
+    eco_card = eco_map.get(str(eco.get("level", "B")).upper(), ("👕 B 級｜日常友善", eco.get("desc", ""), "risk-b"))
+
+    def _kpi_star_line(filled: int | None, total: int) -> str:
+        row = _render_export_star_svg_row(filled, total, is_cert, px=15)
+        num_txt = f"{filled} / {total} 顆星" if filled is not None else "待判定"
+        return f'<div class="exp-kpi-stars">{row}<span class="exp-kpi-star-num">{html.escape(num_txt)}</span></div>'
+
+    cert_fx = (
+        '<div class="exp-kpi-stars"><span class="exp-cert-fx is-radiant">✨ 璀璨金星特效已啟用</span></div>'
+        if is_cert
+        else '<div class="exp-kpi-stars"><span class="exp-cert-fx is-standard">一般星級（無標章不扣分）</span></div>'
+    )
+
+    kpi_cards_spec = [
+        ("漂綠風險評級", *kpi["risk"], _kpi_star_line(star_info["risk_stars"], 3), ""),
+        ("永續表現分級", *eco_card, _kpi_star_line(star_info["eco_stars"], 4), ""),
+        ("混紡回收分級", *kpi["recycling"], _kpi_star_line(star_info["rec_stars"], 3), ""),
+        ("國際認證（加分項）", *kpi["certs"], cert_fx, "is-cert-gold" if is_cert else ""),
+    ]
+    kpi_html = "".join(
+        f'<div class="exp-kpi-card {style_cls} {extra_cls}">'
+        f'<div class="exp-kpi-label">{html.escape(label)}</div>'
+        f'<div class="exp-kpi-val">{html.escape(val)}</div>'
+        f"{mid_html}"
+        f'<div class="exp-kpi-desc">{html.escape(desc)}</div>'
+        f"</div>"
+        for label, val, desc, style_cls, mid_html, extra_cls in kpi_cards_spec
+    )
+
+    dims = (sdata or {}).get("dims", {})
+    lvl_cls_3 = {"高": "lvl-good", "中": "lvl-mid", "低": "lvl-bad"}
+    dim_specs = [
+        ("🔍 資訊透明度", dims.get("transparency", {}).get("level", "高"), dims.get("transparency", {}).get("desc", ""), lvl_cls_3.get(dims.get("transparency", {}).get("level", "高"), "lvl-mid")),
+        ("♻️ 材質循環力", dims.get("circularity", {}).get("level", "中"), dims.get("circularity", {}).get("desc", ""), lvl_cls_3.get(dims.get("circularity", {}).get("level", "中"), "lvl-mid")),
+        ("🛡️ 誠實無漂綠", dims.get("honesty", {}).get("level", "高"), dims.get("honesty", {}).get("desc", ""), lvl_cls_3.get(dims.get("honesty", {}).get("level", "高"), "lvl-mid")),
+        (
+            "🏅 認證加分項",
+            "已獲背書" if dims.get("cert_bonus", {}).get("level") == "有" else "無標章・加分項",
+            dims.get("cert_bonus", {}).get("desc", ""),
+            "lvl-good" if dims.get("cert_bonus", {}).get("level") == "有" else "lvl-neutral",
+        ),
+    ]
+    dims_html = "".join(
+        f'<div class="exp-dim-card">'
+        f'<div class="exp-dim-head"><span class="exp-dim-title">{html.escape(t)}</span>'
+        f'<span class="exp-badge {c}">{html.escape(b)}</span></div>'
+        f'<div class="exp-dim-desc">{html.escape(d)}</div>'
+        f"</div>"
+        for t, b, d, c in dim_specs
+    )
+
+    env = (sdata or {}).get("env", {})
+    env_specs = [
+        ("💧 耗水程度", env.get("water", {"level": "中", "desc": ""}), {"低": ("lvl-good", 30), "中": ("lvl-mid", 65), "高": ("lvl-bad", 100)}),
+        ("🫧 微塑膠風險", env.get("microplastic", {"level": "中", "desc": ""}), {"無": ("lvl-good", 12), "低": ("lvl-good", 30), "中": ("lvl-mid", 65), "高": ("lvl-bad", 100)}),
+        ("🍂 自然分解性", env.get("biodeg", {"level": "中", "desc": ""}), {"易": ("lvl-good", 95), "中": ("lvl-mid", 60), "難": ("lvl-bad", 28)}),
+        ("♻️ 循環回收度", env.get("recyclability", {"level": "中", "desc": ""}), {"易": ("lvl-good", 95), "中": ("lvl-mid", 60), "難": ("lvl-bad", 28)}),
+    ]
+    env_html_parts: list[str] = []
+    for title, item, style_map in env_specs:
+        lvl = str(item.get("level", "中"))
+        cls, pct = style_map.get(lvl, ("lvl-mid", 60))
+        env_html_parts.append(
+            f'<div class="exp-dim-card">'
+            f'<div class="exp-dim-head"><span class="exp-dim-title">{html.escape(title)}</span>'
+            f'<span class="exp-badge {cls}">{html.escape(lvl)}</span></div>'
+            f'<div class="exp-bar-bg"><div class="exp-bar-fill {cls}" style="width:{pct}%"></div></div>'
+            f'<div class="exp-dim-desc">{html.escape(str(item.get("desc", "")))}</div>'
+            f"</div>"
+        )
+
+    src_html = ""
+    if record.get("source_url"):
+        src_label = record.get("source_url_title") or urllib.parse.urlparse(record["source_url"]).netloc
+        src_html = f'<div class="exp-source-line">🌐 本次已直接讀取商品網頁分析：{html.escape(str(src_label))}</div>'
+
+    trunc_html = ""
+    if record.get("truncated"):
+        trunc_html = '<div class="exp-trunc-line">⚠️ 本次報告內容較長，末尾可能受限於單次輸出上限而略微截斷。</div>'
+
+    seller_q = str((sdata or {}).get("seller_question") or "").strip()
+    seller_html = ""
+    if seller_q:
+        seller_html = (
+            '<div class="exp-seller-box">'
+            '<div class="exp-seller-title">💬 商家標示不夠清楚？建議私訊賣家提問範本</div>'
+            f'<div class="exp-seller-text">{html.escape(seller_q)}</div>'
+            "</div>"
+        )
+
+    report_body_html = _markdown_report_to_export_html(report_text)
+    banner_cls = "exp-star-banner is-certified" if is_cert else "exp-star-banner"
+    badge_cls = "exp-cert-badge is-radiant" if is_cert else "exp-cert-badge is-standard"
+    time_badge = f'<span class="exp-time-pill">檢驗時間 {html.escape(scan_time)}</span>' if scan_time else ""
+
+    return f"""
+    <div class="exp-wrap">
+      <div class="exp-status-bar">
+        <div class="exp-status-left">✅ 分析完成（總耗時 <strong>{elapsed:.1f}</strong> 秒）</div>
+        {time_badge}
+      </div>
+      {src_html}
+      {trunc_html}
+      <div class="{banner_cls}">
+        <div class="exp-banner-top">
+          <span class="exp-kicker">⭐ 綜合永續總評</span>
+          <span class="{badge_cls}">{html.escape(badge_text)}</span>
+        </div>
+        <div class="exp-banner-main">
+          <div class="exp-score-num">{total_s} <span class="exp-score-max">/ {max_s} 顆星</span></div>
+          <div>{banner_stars}</div>
+          <span class="exp-verdict">{html.escape(str(star_info.get("verdict", "")))}</span>
+        </div>
+        <div class="exp-sub-pills">
+          <span class="exp-sub-pill">🛡️ 漂綠風險 {html.escape(r_txt)}</span>
+          <span class="exp-sub-pill">🌿 永續表現 {html.escape(e_txt)}</span>
+          <span class="exp-sub-pill">♻️ 混紡回收 {html.escape(c_txt)}</span>
+        </div>
+      </div>
+
+      <div class="exp-kpi-grid">{kpi_html}</div>
+
+      <div class="exp-sec-title">♻️ 4 大永續體檢維度</div>
+      <div class="exp-4grid">{dims_html}</div>
+
+      <div class="exp-sec-title">🌍 材質環境足跡速覽</div>
+      <div class="exp-4grid">{"".join(env_html_parts)}</div>
+
+      <div class="exp-report-card">
+        {report_body_html}
+        {seller_html}
+      </div>
+
+      <div class="exp-footer">🌿 服飾永續與漂綠檢驗助手・完整檢驗長圖報告</div>
+    </div>
+    """
+
+
+def render_report_png_export_button(
+    record: dict,
+    report_text: str,
+    kpi: dict[str, tuple[str, str, str]],
+    sdata: dict,
+    star_info: dict,
+) -> None:
+    """渲染純前端高畫質長截圖匯出按鈕（將分析完成狀態、評分卡片、永續維度、足跡條與完整報告一鍵存成 PNG）"""
+    poster_inner = _build_export_poster_html(record, report_text, kpi, sdata, star_info)
+    file_ts = re.sub(r"[^0-9]", "", str(record.get("time", ""))) or time.strftime("%H%M%S")
+    png_filename_js = json.dumps(f"服飾永續檢驗報告_{file_ts}.png", ensure_ascii=False)
+    rec_uid = re.sub(r"[^0-9a-zA-Z_-]", "", str(record.get("id", "0")))
+    btn_id = f"gwPngBtn_{rec_uid}"
+    poster_id = f"gwExportPoster_{rec_uid}"
+
+    export_doc = f"""<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<style>
+  html, body {{
+    margin: 0; padding: 0; background: transparent; overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "Microsoft JhengHei", "Segoe UI", sans-serif;
+  }}
+  .exp-btn-wrap {{
+    width: 100%; display: flex; flex-direction: column; gap: 4px;
+  }}
+  .exp-btn {{
+    width: 100%; height: 42px; box-sizing: border-box;
+    border-radius: 10px;
+    border: 1px solid rgba(74, 111, 104, 0.36);
+    background: linear-gradient(135deg, #2C524B 0%, #3E6B62 100%);
+    color: #FFFFFF; font-size: 14px; font-weight: 700; letter-spacing: .2px;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    transition: opacity .15s ease, transform .12s ease;
+  }}
+  .exp-btn:hover:not(:disabled) {{ opacity: .94; transform: translateY(-1px); }}
+  .exp-btn:disabled {{ opacity: .72; cursor: wait; }}
+  .exp-btn.is-ok {{ background: linear-gradient(135deg, #274E45 0%, #36695D 100%); }}
+  .exp-btn.is-err {{ background: #842C2C; border-color: #842C2C; }}
+
+  /* 離屏 1040px 寬版報告海報（無 backdrop-filter，確保 html2canvas 清晰穩定） */
+  #{poster_id} {{
+    position: absolute; left: -99999px; top: 0; width: 1040px; box-sizing: border-box;
+    background: #EFECE5; color: #1F262E; padding: 26px 28px 22px;
+    font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "Microsoft JhengHei", "Segoe UI", sans-serif;
+  }}
+  .exp-wrap {{ width: 100%; box-sizing: border-box; }}
+  .exp-status-bar {{
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    background: #F4F1EA; border: 1px solid rgba(74, 111, 104, 0.34); border-radius: 12px;
+    padding: 12px 16px; margin-bottom: 12px; font-size: 15px; color: #222830;
+  }}
+  .exp-time-pill {{
+    font-size: 12px; font-weight: 600; color: #4B5660;
+    background: rgba(42, 49, 56, 0.07); padding: 4px 10px; border-radius: 999px;
+  }}
+  .exp-source-line, .exp-trunc-line {{
+    font-size: 12.5px; color: #4B5660; margin: -4px 0 10px 4px;
+  }}
+  .exp-trunc-line {{ color: #8A5300; }}
+
+  .exp-star-banner {{
+    background: #FAF8F4; border: 1px solid rgba(42, 49, 56, 0.13);
+    border-radius: 15px; padding: 16px 20px; margin-bottom: 12px;
+  }}
+  .exp-star-banner.is-certified {{
+    background: linear-gradient(135deg, #FFF9DF 0%, #F7ECC6 100%);
+    border: 1.5px solid rgba(218, 162, 38, 0.58);
+  }}
+  .exp-banner-top {{
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;
+  }}
+  .exp-kicker {{ font-size: 13px; font-weight: 700; color: #4B5660; letter-spacing: .5px; }}
+  .exp-cert-badge {{
+    font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px;
+  }}
+  .exp-cert-badge.is-radiant {{
+    background: #FFE79B; color: #744500; border: 1px solid rgba(204, 138, 12, 0.48);
+  }}
+  .exp-cert-badge.is-standard {{
+    background: rgba(42, 49, 56, 0.07); color: #5A646E; border: 1px solid rgba(42, 49, 56, 0.12);
+  }}
+  .exp-banner-main {{
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 10px;
+  }}
+  .exp-score-num {{ font-size: 25px; font-weight: 800; color: #1F262E; line-height: 1.1; }}
+  .exp-star-banner.is-certified .exp-score-num {{ color: #7B4D00; }}
+  .exp-score-max {{ font-size: 14px; font-weight: 600; color: #5A646E; }}
+  .exp-verdict {{
+    font-size: 13px; font-weight: 700; padding: 4px 12px; border-radius: 999px;
+    background: #FFFFFF; color: #274E45; border: 1px solid rgba(39, 78, 69, 0.22);
+  }}
+  .exp-star-banner.is-certified .exp-verdict {{
+    color: #744500; border-color: rgba(206, 142, 16, 0.40);
+  }}
+  .exp-sub-pills {{ display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }}
+  .exp-sub-pill {{
+    font-size: 12px; font-weight: 600; color: #3E4752; padding: 3px 10px;
+    border-radius: 999px; background: rgba(255, 255, 255, 0.85); border: 1px solid rgba(42, 49, 56, 0.10);
+  }}
+
+  .exp-kpi-grid {{
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px;
+  }}
+  .exp-kpi-card {{
+    background: #FAF8F4; border: 1px solid rgba(42, 49, 56, 0.12);
+    border-top: 3px solid rgba(100, 112, 124, 0.38); border-radius: 13px; padding: 13px 14px;
+    box-sizing: border-box;
+  }}
+  .exp-kpi-card.risk-high {{ border-top-color: rgba(196, 68, 68, 0.78); }}
+  .exp-kpi-card.risk-mid {{ border-top-color: rgba(198, 136, 42, 0.80); }}
+  .exp-kpi-card.risk-b {{ border-top-color: rgba(68, 128, 116, 0.78); }}
+  .exp-kpi-card.risk-low {{ border-top-color: rgba(52, 118, 96, 0.82); }}
+  .exp-kpi-card.is-cert-gold {{
+    background: #FFF9E4; border-color: rgba(218, 162, 38, 0.45); border-top-color: #D89412;
+  }}
+  .exp-kpi-label {{ font-size: 12px; font-weight: 700; color: #5A646E; margin-bottom: 5px; }}
+  .exp-kpi-val {{ font-size: 17px; font-weight: 800; color: #1F262E; margin-bottom: 6px; line-height: 1.25; }}
+  .exp-kpi-stars {{ display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 7px; }}
+  .exp-kpi-star-num {{ font-size: 12px; font-weight: 700; color: #4B5660; }}
+  .exp-cert-fx {{ font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }}
+  .exp-cert-fx.is-radiant {{ background: #FFE79B; color: #744500; }}
+  .exp-cert-fx.is-standard {{ background: rgba(42, 49, 56, 0.07); color: #5A646E; }}
+  .exp-kpi-desc {{ font-size: 12px; line-height: 1.48; color: #3E4752; }}
+
+  .exp-sec-title {{
+    font-size: 13.5px; font-weight: 700; color: #323A43; margin: 12px 0 8px; letter-spacing: .3px;
+  }}
+  .exp-4grid {{
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px;
+  }}
+  .exp-dim-card {{
+    background: #FAF8F4; border: 1px solid rgba(42, 49, 56, 0.11);
+    border-radius: 12px; padding: 12px 13px; box-sizing: border-box;
+  }}
+  .exp-dim-head {{
+    display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 6px;
+  }}
+  .exp-dim-title {{ font-size: 13px; font-weight: 700; color: #1F262E; }}
+  .exp-badge {{
+    font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+  }}
+  .exp-badge.lvl-good {{ background: #DCEBE5; color: #274E45; border: 1px solid rgba(39, 78, 69, 0.22); }}
+  .exp-badge.lvl-mid {{ background: #F6EAD1; color: #7C5314; border: 1px solid rgba(124, 83, 20, 0.22); }}
+  .exp-badge.lvl-bad {{ background: #F5DCDC; color: #842C2C; border: 1px solid rgba(132, 44, 44, 0.22); }}
+  .exp-badge.lvl-neutral {{ background: #E2E5E9; color: #3E4752; border: 1px solid rgba(62, 71, 82, 0.18); }}
+  .exp-dim-desc {{ font-size: 12.2px; line-height: 1.46; color: #3E4752; }}
+  .exp-bar-bg {{
+    background: rgba(42, 49, 56, 0.10); height: 7px; border-radius: 999px; overflow: hidden; margin: 5px 0 7px;
+  }}
+  .exp-bar-fill {{ height: 100%; border-radius: 999px; }}
+  .exp-bar-fill.lvl-good {{ background: #4B7D73; }}
+  .exp-bar-fill.lvl-mid {{ background: #D1983D; }}
+  .exp-bar-fill.lvl-bad {{ background: #C44E4E; }}
+
+  .exp-report-card {{
+    background: #FAF8F4; border: 1px solid rgba(42, 49, 56, 0.12);
+    border-radius: 15px; padding: 20px 24px; margin-top: 10px;
+  }}
+  .exp-h2 {{ font-size: 18px; font-weight: 800; color: #1F262E; margin: 16px 0 8px; }}
+  .exp-h3 {{
+    font-size: 16.5px; font-weight: 800; color: #1F262E;
+    margin: 18px 0 10px; padding-bottom: 6px; border-bottom: 1px solid rgba(42, 49, 56, 0.10);
+  }}
+  .exp-h3:first-child {{ margin-top: 2px; }}
+  .exp-h4 {{ font-size: 14.5px; font-weight: 700; color: #274E45; margin: 12px 0 6px; }}
+  .exp-hr {{ border: none; border-top: 1px solid rgba(42, 49, 56, 0.11); margin: 14px 0; }}
+  .exp-p {{ font-size: 14px; line-height: 1.7; color: #3E4752; margin: 7px 0; }}
+  .exp-p strong, .exp-list-body strong, .exp-table td strong {{ color: #1F262E; }}
+  .exp-code {{
+    background: #E2E5E8; color: #2C524B; border: 1px solid rgba(42, 49, 56, 0.12);
+    border-radius: 5px; padding: 1px 6px; font-size: 13px;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  }}
+  .exp-list-row {{
+    display: flex; align-items: flex-start; gap: 8px; margin: 5px 0;
+    font-size: 14px; line-height: 1.68; color: #3E4752;
+  }}
+  .exp-list-row.is-sub {{ margin-left: 22px; }}
+  .exp-list-num, .exp-list-dot {{
+    flex-shrink: 0; font-weight: 700; color: #2C524B; min-width: 16px;
+  }}
+  .exp-list-body {{ flex: 1; min-width: 0; }}
+  .exp-table {{
+    width: 100%; border-collapse: collapse; margin: 10px 0 14px;
+    background: #F4F3EF; border: 1px solid rgba(42, 49, 56, 0.12); font-size: 13.5px;
+  }}
+  .exp-table th {{
+    background: #E4E6E8; color: #1F262E; font-weight: 700; text-align: left;
+    padding: 9px 11px; border-bottom: 1px solid rgba(42, 49, 56, 0.14);
+  }}
+  .exp-table td {{
+    padding: 9px 11px; border-top: 1px solid rgba(42, 49, 56, 0.09);
+    color: #3E4752; line-height: 1.55; vertical-align: top;
+  }}
+  .exp-seller-box {{
+    margin-top: 16px; background: #F1F5F3; border: 1px solid rgba(74, 111, 104, 0.28);
+    border-left: 4px solid #4A6F68; border-radius: 10px; padding: 12px 14px;
+  }}
+  .exp-seller-title {{ font-size: 13.5px; font-weight: 700; color: #2C524B; margin-bottom: 5px; }}
+  .exp-seller-text {{ font-size: 13.5px; line-height: 1.6; color: #1F262E; }}
+  .exp-footer {{
+    text-align: center; font-size: 12px; color: #5A646E; margin-top: 14px; letter-spacing: .3px;
+  }}
+</style>
+</head>
+<body>
+  <div class="exp-btn-wrap">
+    <button id="{btn_id}" type="button" class="exp-btn">🖼️ 下載完整報告長圖 (.png)</button>
+  </div>
+  <div id="{poster_id}">{poster_inner}</div>
+  <script>
+    (function() {{
+      const btn = document.getElementById("{btn_id}");
+      const posterId = "{poster_id}";
+      const fileName = {png_filename_js};
+      const cdns = [
+        "https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js",
+        "https://unpkg.com/html2canvas@1.4.1/dist/html2canvas.min.js",
+        "https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"
+      ];
+      function loadHtml2Canvas() {{
+        if (window.html2canvas) return Promise.resolve(window.html2canvas);
+        return new Promise((resolve, reject) => {{
+          let idx = 0;
+          function tryNext() {{
+            if (idx >= cdns.length) {{
+              reject(new Error("無法載入長圖繪製元件"));
+              return;
+            }}
+            const s = document.createElement("script");
+            s.src = cdns[idx++];
+            s.async = true;
+            s.onload = () => window.html2canvas ? resolve(window.html2canvas) : tryNext();
+            s.onerror = () => tryNext();
+            document.head.appendChild(s);
+          }}
+          tryNext();
+        }});
+      }}
+      btn.addEventListener("click", async () => {{
+        btn.disabled = true;
+        btn.classList.remove("is-ok", "is-err");
+        btn.textContent = "⏳ 正在產生高畫質長圖...";
+        try {{
+          const h2c = await loadHtml2Canvas();
+          const el = document.getElementById(posterId);
+          const h = Math.max(el.scrollHeight, el.offsetHeight, 600);
+          const scale = h > 6500 ? 1.5 : 2;
+          const canvas = await h2c(el, {{
+            scale: scale,
+            width: 1040,
+            height: h,
+            windowWidth: 1040,
+            windowHeight: h,
+            scrollX: 0,
+            scrollY: 0,
+            x: 0,
+            y: 0,
+            backgroundColor: "#EFECE5",
+            useCORS: true,
+            logging: false,
+            onclone: (doc) => {{
+              const n = doc.getElementById(posterId);
+              if (n) {{
+                n.style.position = "relative";
+                n.style.left = "0px";
+                n.style.top = "0px";
+              }}
+            }}
+          }});
+          const blob = await new Promise((res) => canvas.toBlob(res, "image/png"));
+          if (!blob) throw new Error("圖片編碼失敗");
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = fileName;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 5000);
+          btn.classList.add("is-ok");
+          btn.textContent = "✅ 長圖已下載（再次點擊可重存）";
+        }} catch (err) {{
+          btn.classList.add("is-err");
+          btn.textContent = "⚠️ 無法產生長圖（請改用右側 .md 下載）";
+        }} finally {{
+          btn.disabled = false;
+        }}
+      }});
+    }})();
+  </script>
+</body>
+</html>"""
+    components.html(export_doc, height=56, scrolling=False)
+
+
 _st_fragment = getattr(st, "fragment", lambda fn: fn)
 
 
@@ -1906,6 +2600,9 @@ def render_report_dashboard(record: dict) -> None:
     has_sec2 = 2 in sections
     has_core_tabs = len(sections) >= 4 and all(k in sections for k in (1, 3, 4, 5))
 
+    file_ts = re.sub(r"[^0-9]", "", str(record.get("time", ""))) or time.strftime("%H%M%S")
+    full_md = build_full_markdown_export(record, report_text, kpi, sdata, star_info)
+
     if has_core_tabs:
         tab1_label = "📋 總評與對照" if has_sec2 else "📋 風險總評"
         tab1, tab2, tab3, tab4, tab5 = st.tabs([
@@ -1934,27 +2631,37 @@ def render_report_dashboard(record: dict) -> None:
             render_wear_longevity_calculator(record["id"])
             render_taiwan_disposal_guide(kpi)
         with tab5:
+            dl_col1, dl_col2 = st.columns([1.15, 1])
+            with dl_col1:
+                render_report_png_export_button(record, report_text, kpi, sdata, star_info)
+            with dl_col2:
+                st.download_button(
+                    "⬇️ 下載完整檢驗報告 (.md)",
+                    data=full_md.encode("utf-8"),
+                    file_name=f"服飾永續檢驗報告_{file_ts}.md",
+                    mime="text/markdown",
+                    use_container_width=True,
+                    key=f"dl_md_tab_{record.get('id', file_ts)}",
+                )
             st.markdown(report_text)
-            st.download_button(
-                "⬇️ 下載完整檢驗報告 (.md)",
-                data=report_text.encode("utf-8"),
-                file_name=f"服飾永續檢驗報告_{record['time'].replace(':', '')}.md",
-                mime="text/markdown",
-                use_container_width=True,
-            )
     else:
         render_env_impact_bars(sdata)
+        dl_col1, dl_col2 = st.columns([1.15, 1])
+        with dl_col1:
+            render_report_png_export_button(record, report_text, kpi, sdata, star_info)
+        with dl_col2:
+            st.download_button(
+                "⬇️ 下載完整檢驗報告 (.md)",
+                data=full_md.encode("utf-8"),
+                file_name=f"服飾永續檢驗報告_{file_ts}.md",
+                mime="text/markdown",
+                use_container_width=True,
+                key=f"dl_md_flat_{record.get('id', file_ts)}",
+            )
         st.markdown(report_text)
         render_seller_question_box(sdata, is_online_mode)
         render_wear_longevity_calculator(record["id"])
         render_taiwan_disposal_guide(kpi)
-        st.download_button(
-            "⬇️ 下載完整檢驗報告 (.md)",
-            data=report_text.encode("utf-8"),
-            file_name=f"服飾永續檢驗報告_{record['time'].replace(':', '')}.md",
-            mime="text/markdown",
-            use_container_width=True,
-        )
         with st.expander("📖 什麼是 🔴 高風險／🟡 中風險／🟢 低風險？（風險評級標準說明）"):
             render_scoring_guide(compact=True)
         with st.expander("📖 什麼是第一級／第二級／第三級？（混紡回收難度分級說明）"):
