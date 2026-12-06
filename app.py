@@ -2624,7 +2624,7 @@ def render_scoring_guide(compact: bool = False) -> None:
                         <h3 class="h-panel-title">🎯 我們如何判定漂綠風險與永續表現？</h3>
                         <p class="h-panel-lead">本系統採<strong>「雙核心獨立評分」</strong>：<strong>漂綠風險（🔴／🟡／🟢）</strong>純看商家有沒有誇大環保或名實不符；<strong>永續表現分級（🏅 A～🪨 D 級）</strong>則純看衣服本身對地球的友善度，讓「沒漂綠但為一般傳統或混紡衣」也能獲得客觀評估。</p>
                     </div>
-                    <div class="h-panel-foot">⭐ 綜合評分為滿分 10 顆星（漂綠 3★ ＋ 永續 4★ ＋ 回收 3★）；若具國際第三方認證，星星將自動升級為璀璨金黃星。<br>📚 永續表現四級係參考歐盟 PEFCR v3.1、法國 Ecobalyse 核心指標、Textile Exchange PFMM 與 Made-By 纖維基準轉化，僅供消費端快速體檢參考。</div>
+                    <div class="h-panel-foot">⭐ 綜合評分為滿分 10 顆星（漂綠 3★ ＋ 永續 4★ ＋ 回收 3★）；若具國際第三方認證，星星將自動升級為璀璨金黃星。<br>📚 永續表現四級係參考歐盟 PEFCR v3.1、法國 Ecobalyse 核心指標與 Textile Exchange 優先纖維矩陣（PFMM）轉化，僅供消費端快速體檢參考。</div>
                 </div>
                 <div class="h-deck-panel gw-spotlight">
                     <div>
@@ -2632,11 +2632,11 @@ def render_scoring_guide(compact: bool = False) -> None:
                         <h3 class="h-panel-title">① 漂綠風險評級（純評行銷誠實度）</h3>
                         <div class="h-item risk-high">
                             <div class="h-item-title">🔴 高風險｜高度漂綠疑慮</div>
-                            <div class="h-item-body"><strong>觸發條件：</strong>無實質環保投入或材質屬第三級不可回收混紡，卻大打環保、永續牌，或宣稱與實物存在明確造假矛盾。</div>
+                            <div class="h-item-body"><strong>觸發條件：</strong>無實質環保投入或材質屬第三級不可回收混紡，卻大打環保、永續牌，或使用自繪環保假標、宣稱與實物存在明確造假矛盾。</div>
                         </div>
                         <div class="h-item risk-mid">
                             <div class="h-item-title">🟡 中風險｜資訊模糊或行銷偏誇大</div>
-                            <div class="h-item-body"><strong>觸發條件：</strong>雖採用大廠再生／有機原料，但將上游紗線認證寫成成衣認證、缺字號、使用自繪綠標／最高級用語，或網購隱藏關鍵比例與產地。</div>
+                            <div class="h-item-body"><strong>觸發條件：</strong>雖採用大廠再生／有機原料，但將上游紗線認證寫成成衣認證、缺證號，使用模糊或絕對性環保用語，或網購隱藏關鍵比例與產地。</div>
                         </div>
                         <div class="h-item risk-low">
                             <div class="h-item-title">🟢 低風險｜無漂綠疑慮或宣稱相符</div>
@@ -2651,11 +2651,11 @@ def render_scoring_guide(compact: bool = False) -> None:
                         <div class="h-eco-2x2">
                             <div class="h-item risk-low">
                                 <div class="h-item-title">🏅 A 級｜標竿永續</div>
-                                <div class="h-item-body">具 <strong>GOTS、IVN BEST、MADE IN GREEN、bluesign PRODUCT、C2C、EU Ecolabel 或成衣級 GRS 4.0</strong> 等全面性認證，且屬第一級單一純質，無高負擔紅旗。</div>
+                                <div class="h-item-body">具 <strong>GOTS、IVN BEST、OEKO-TEX® MADE IN GREEN、bluesign® bluepass（舊 PRODUCT）、C2C（銀級以上）、EU Ecolabel 或成衣級 GRS 4.0／5.0</strong> 等全面性認證，且屬第一級單一純質，無高負擔紅旗。</div>
                             </div>
                             <div class="h-item risk-b">
                                 <div class="h-item-title">👕 B 級｜日常友善</div>
-                                <div class="h-item-body">屬<strong>第一級 100% 單一純質天然纖維</strong>（純棉、亞麻、授權萊賽爾等，零微塑膠、好回收、資訊透明；台灣在地製造更佳），未具全面性認證。</div>
+                                <div class="h-item-body">屬<strong>第一級 100% 單一純質天然或閉環再生纖維素纖維</strong>（純棉、亞麻、授權萊賽爾等，零微塑膠、好回收、資訊透明；台灣在地製造更佳），未具全面性認證。</div>
                             </div>
                             <div class="h-item risk-mid">
                                 <div class="h-item-title">🍂 C 級｜權衡待改善</div>
@@ -2663,7 +2663,7 @@ def render_scoring_guide(compact: bool = False) -> None:
                             </div>
                             <div class="h-item risk-high">
                                 <div class="h-item-title">🪨 D 級｜高環境負擔</div>
-                                <div class="h-item-body">觸發任一紅旗：無全面認證之<strong>第三級異質混紡或含彈性纖維</strong>、<strong>PVC、壓克力纖維、無來源一般嫘縈、PFAS 含氟塗層、僅限乾洗</strong>或賣場完全黑箱。</div>
+                                <div class="h-item-body">觸發任一紅旗：無全面性認證之<strong>第三級異質混紡或含彈性纖維</strong>、<strong>PVC、壓克力纖維、無來源一般嫘縈、PFAS 含氟塗層、僅限乾洗</strong>或賣場完全黑箱。</div>
                             </div>
                         </div>
                     </div>
@@ -2674,11 +2674,11 @@ def render_scoring_guide(compact: bool = False) -> None:
                         <h3 class="h-panel-title">🔎 三大核心查核支柱</h3>
                         <div class="h-item risk-neutral">
                             <div class="h-item-title">1. 認證分層與透明揭露</div>
-                            <div class="h-item-body">區分「全面性成衣認證」與「單一屬性認證（如 OEKO-TEX 100、BCI）」；網購賣場缺比例或產地時自動產生賣家提問範本。</div>
+                            <div class="h-item-body">區分「全面性成衣認證」與「單一屬性認證（如 OEKO-TEX® STANDARD 100、BCI）」；網購賣場缺比例或產地時自動產生賣家提問範本。</div>
                         </div>
                         <div class="h-item risk-neutral">
                             <div class="h-item-title">2. 混紡回收三級制</div>
-                            <div class="h-item-body">依纖維組成劃分：第一級單一純質閉環回收、第二級同屬性降級回收、第三級異質混紡或含 Spandex 彈性纖維回收死角。</div>
+                            <div class="h-item-body">依纖維組成劃分：第一級單一純質（可閉環回收）、第二級同屬性混紡（多屬降級回收）、第三級異質混紡或含 Spandex 彈性纖維（實務回收死角）。</div>
                         </div>
                         <div class="h-item risk-neutral">
                             <div class="h-item-title">3. 七宗罪與延壽洗護</div>
@@ -2704,13 +2704,13 @@ def render_scoring_guide(compact: bool = False) -> None:
             <div class="rubric-card gw-spotlight risk-high">
                 <div class="rubric-title">🔴 高風險｜高度漂綠疑慮</div>
                 <div class="rubric-body">
-                    <strong>觸發條件：</strong>無實質環保投入或材質屬第三級不可回收混紡，卻大打環保、永續牌，或宣稱與實物存在明確造假矛盾。
+                    <strong>觸發條件：</strong>無實質環保投入或材質屬第三級不可回收混紡，卻大打環保、永續牌，或使用自繪環保假標、宣稱與實物存在明確造假矛盾。
                 </div>
             </div>
             <div class="rubric-card gw-spotlight risk-mid">
                 <div class="rubric-title">🟡 中風險｜資訊模糊或行銷偏誇大</div>
                 <div class="rubric-body">
-                    <strong>觸發條件：</strong>雖採用大廠再生／有機原料，但將上游紗線認證寫成成衣認證、缺字號、使用自繪綠標／最高級用語，或網購隱藏關鍵比例與產地。
+                    <strong>觸發條件：</strong>雖採用大廠再生／有機原料，但將上游紗線認證寫成成衣認證、缺證號，使用模糊或絕對性環保用語，或網購隱藏關鍵比例與產地。
                 </div>
             </div>
             <div class="rubric-card gw-spotlight risk-low">
@@ -2730,11 +2730,11 @@ def render_scoring_guide(compact: bool = False) -> None:
         <div class="eco-grid">
             <div class="rubric-card gw-spotlight risk-low">
                 <div class="rubric-title">🏅 A 級｜標竿永續</div>
-                <div class="rubric-body">具 <strong>GOTS、IVN BEST、MADE IN GREEN、bluesign PRODUCT、C2C、EU Ecolabel 或成衣級 GRS 4.0</strong> 等全面性認證，且屬第一級單一純質，無高負擔紅旗。</div>
+                <div class="rubric-body">具 <strong>GOTS、IVN BEST、OEKO-TEX® MADE IN GREEN、bluesign® bluepass（舊 PRODUCT）、C2C（銀級以上）、EU Ecolabel 或成衣級 GRS 4.0／5.0</strong> 等全面性認證，且屬第一級單一純質，無高負擔紅旗。</div>
             </div>
             <div class="rubric-card gw-spotlight risk-b">
                 <div class="rubric-title">👕 B 級｜日常友善</div>
-                <div class="rubric-body">屬<strong>第一級 100% 單一純質天然纖維</strong>（純棉、亞麻、授權萊賽爾等，零微塑膠、好回收、資訊透明；台灣在地製造更佳），未具全面性認證。</div>
+                <div class="rubric-body">屬<strong>第一級 100% 單一純質天然或閉環再生纖維素纖維</strong>（純棉、亞麻、授權萊賽爾等，零微塑膠、好回收、資訊透明；台灣在地製造更佳），未具全面性認證。</div>
             </div>
             <div class="rubric-card gw-spotlight risk-mid">
                 <div class="rubric-title">🍂 C 級｜權衡待改善</div>
@@ -2742,13 +2742,13 @@ def render_scoring_guide(compact: bool = False) -> None:
             </div>
             <div class="rubric-card gw-spotlight risk-high">
                 <div class="rubric-title">🪨 D 級｜高環境負擔</div>
-                <div class="rubric-body">觸發任一紅旗：無全面認證之<strong>第三級異質混紡或含彈性纖維</strong>、<strong>PVC、壓克力纖維、無來源一般嫘縈、PFAS 含氟塗層、僅限乾洗</strong>或賣場完全黑箱。</div>
+                <div class="rubric-body">觸發任一紅旗：無全面性認證之<strong>第三級異質混紡或含彈性纖維</strong>、<strong>PVC、壓克力纖維、無來源一般嫘縈、PFAS 含氟塗層、僅限乾洗</strong>或賣場完全黑箱。</div>
             </div>
         </div>
         """,
         unsafe_allow_html=True,
     )
-    st.caption("📚 永續表現四級係參考歐盟 PEFCR v3.1、法國 Ecobalyse 核心指標、Textile Exchange PFMM 與 Made-By 纖維基準轉化，僅供消費端快速體檢參考。")
+    st.caption("📚 永續表現四級係參考歐盟 PEFCR v3.1、法國 Ecobalyse 核心指標與 Textile Exchange 優先纖維矩陣（PFMM）轉化，僅供消費端快速體檢參考。")
 
 
 def render_recycling_guide() -> None:
