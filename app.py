@@ -3655,7 +3655,7 @@ def build_about_overlay_html() -> str:
 
 # --- 建築質感磨砂玻璃 ＋ 游標聚光邊框 ＋ 真實游標追蹤水波紋 ＋ 零延遲純前端專題層 ---
 # 防止瀏覽器自動翻譯改寫文字節點導致 React removeChild 崩潰，並將互動引擎直接注入主視窗常駐環境，避免 Streamlit 重繪銷毀 iframe 導致動畫失效
-_GW_FX_VERSION = 17
+_GW_FX_VERSION = 18
 _PARENT_FX_HTML_TEMPLATE = """
     <script>
     (function() {
@@ -3991,8 +3991,53 @@ _PARENT_FX_HTML_TEMPLATE = """
                     }
                 }, { passive: false });
 
-                // 5. 單一極簡橫向滑動條：箭頭順移、軌道點一下跳到位、滑塊拖拉與雙向同步
+                // 5. 單一極簡橫向滑動條：箭頭順移、軌道點一下跳到位、滑塊輕拖即切換與雙向同步
                 var dragState = null;
+                var getTrackStops = function(track) {
+                    var maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
+                    var stops = [0];
+                    var panels = track.querySelectorAll(".h-deck-panel");
+                    for (var i = 0; i < panels.length; i++) {
+                        var pos = Math.min(maxScroll, Math.max(0, Math.round(panels[i].offsetLeft - track.offsetLeft)));
+                        stops.push(pos);
+                    }
+                    if (maxScroll > 2) stops.push(Math.round(maxScroll));
+                    stops.sort(function(a, b) { return a - b; });
+                    var unique = [];
+                    for (var j = 0; j < stops.length; j++) {
+                        if (!unique.length || stops[j] - unique[unique.length - 1] > 4) {
+                            unique.push(stops[j]);
+                        }
+                    }
+                    return unique;
+                };
+                var findNearestStopIdx = function(stops, scrollVal) {
+                    var bestIdx = 0;
+                    var bestDist = Infinity;
+                    for (var i = 0; i < stops.length; i++) {
+                        var d = Math.abs(stops[i] - scrollVal);
+                        if (d < bestDist) {
+                            bestDist = d;
+                            bestIdx = i;
+                        }
+                    }
+                    return bestIdx;
+                };
+                var smoothSnapTo = function(track, targetScroll) {
+                    if (!track) return;
+                    if (track._gwSnapTimer) {
+                        win.clearTimeout(track._gwSnapTimer);
+                        track._gwSnapTimer = 0;
+                    }
+                    track.style.scrollSnapType = "none";
+                    track.scrollTo({ left: targetScroll, behavior: "smooth" });
+                    track._gwSnapTimer = win.setTimeout(function() {
+                        track._gwSnapTimer = 0;
+                        if (!dragState || dragState.track !== track) {
+                            track.style.scrollSnapType = "";
+                        }
+                    }, 380);
+                };
                 var syncUniBar = function(track) {
                     if (!track) return;
                     var tid = track.getAttribute("data-track-id");
@@ -4044,8 +4089,10 @@ _PARENT_FX_HTML_TEMPLATE = """
                     var track = doc.querySelector('.h-deck-track[data-track-id="' + tid + '"]');
                     if (!track) return;
                     var dir = Number(arrow.getAttribute("data-dir") || "1");
-                    var step = Math.round((track.clientWidth + 18) / 2);
-                    track.scrollBy({ left: dir * step, behavior: "smooth" });
+                    var stops = getTrackStops(track);
+                    var curIdx = findNearestStopIdx(stops, track.scrollLeft);
+                    var nextIdx = Math.min(stops.length - 1, Math.max(0, curIdx + dir));
+                    smoothSnapTo(track, stops[nextIdx]);
                 });
 
                 on(doc, "pointerdown", function(e) {
@@ -4060,11 +4107,17 @@ _PARENT_FX_HTML_TEMPLATE = """
                     if (!track) return;
 
                     e.preventDefault();
+                    if (track._gwSnapTimer) {
+                        win.clearTimeout(track._gwSnapTimer);
+                        track._gwSnapTimer = 0;
+                    }
                     var railRect = rail.getBoundingClientRect();
                     var thumbRect = thumb.getBoundingClientRect();
                     var thumbW = Math.max(48, thumbRect.width || 48);
                     var maxLeft = Math.max(1, railRect.width - thumbW);
                     var maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
+                    var stops = getTrackStops(track);
+                    var startStopIdx = findNearestStopIdx(stops, track.scrollLeft);
 
                     var hitThumb = !!(e.target && e.target.closest && e.target.closest(".h-uni-thumb"));
                     var grabOffset = hitThumb ? (e.clientX - thumbRect.left) : (thumbW / 2);
@@ -4082,6 +4135,12 @@ _PARENT_FX_HTML_TEMPLATE = """
                         rail: rail,
                         thumb: thumb,
                         pointerId: e.pointerId,
+                        hitThumb: hitThumb,
+                        startClientX: e.clientX,
+                        lastClientX: e.clientX,
+                        stops: stops,
+                        startStopIdx: startStopIdx,
+                        moved: false,
                         railLeft: railRect.left,
                         maxLeft: maxLeft,
                         maxScroll: maxScroll,
@@ -4097,6 +4156,10 @@ _PARENT_FX_HTML_TEMPLATE = """
 
                 var moveDrag = function(e) {
                     if (!dragState) return;
+                    dragState.lastClientX = e.clientX;
+                    if (Math.abs(e.clientX - dragState.startClientX) > 6) {
+                        dragState.moved = true;
+                    }
                     var railRect = dragState.rail.getBoundingClientRect();
                     var targetLeft = Math.min(
                         dragState.maxLeft,
@@ -4109,14 +4172,44 @@ _PARENT_FX_HTML_TEMPLATE = """
 
                 var endDrag = function() {
                     if (!dragState) return;
+                    var st = dragState;
+                    dragState = null;
                     try {
-                        if (dragState.rail.releasePointerCapture && dragState.pointerId !== undefined) {
-                            dragState.rail.releasePointerCapture(dragState.pointerId);
+                        if (st.rail.releasePointerCapture && st.pointerId !== undefined) {
+                            st.rail.releasePointerCapture(st.pointerId);
                         }
                     } catch (err) {}
-                    dragState.thumb.classList.remove("is-dragging");
-                    dragState.track.style.scrollSnapType = "";
-                    dragState = null;
+                    st.thumb.classList.remove("is-dragging");
+
+                    var stops = st.stops;
+                    if (!stops || stops.length <= 1) {
+                        st.track.style.scrollSnapType = "";
+                        return;
+                    }
+                    var curScroll = st.track.scrollLeft;
+                    var dragPx = st.lastClientX - st.startClientX;
+                    if (st.hitThumb) {
+                        if (Math.abs(dragPx) <= 6) {
+                            smoothSnapTo(st.track, stops[st.startStopIdx]);
+                            return;
+                        }
+                        var overshootTol = 24;
+                        var targetIdx = st.startStopIdx;
+                        if (dragPx > 6) {
+                            targetIdx = Math.min(stops.length - 1, st.startStopIdx + 1);
+                            while (targetIdx < stops.length - 1 && curScroll > stops[targetIdx] + overshootTol) {
+                                targetIdx++;
+                            }
+                        } else if (dragPx < -6) {
+                            targetIdx = Math.max(0, st.startStopIdx - 1);
+                            while (targetIdx > 0 && curScroll < stops[targetIdx] - overshootTol) {
+                                targetIdx--;
+                            }
+                        }
+                        smoothSnapTo(st.track, stops[targetIdx]);
+                    } else {
+                        smoothSnapTo(st.track, stops[findNearestStopIdx(stops, curScroll)]);
+                    }
                 };
                 on(win, "pointerup", endDrag, { passive: true });
                 on(win, "pointercancel", endDrag, { passive: true });
