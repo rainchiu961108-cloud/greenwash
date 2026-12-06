@@ -3397,9 +3397,10 @@ def build_about_overlay_html() -> str:
                 </div>
                 <div class="ab-showcase">
                     <h2 class="ab-stage-title">隨意購物的一瞬間，正在透支地球的環境帳單</h2>
+                    <p class="ab-stage-hint">點擊任一卡片可切換前後層級</p>
                     <div class="ab-stage-fade-y"><div class="ab-stage-fade-x">
                         <div class="ab-overlap-stage">
-                            <div class="ab-layer-back">
+                            <div class="ab-layer-back gw-spotlight" role="button" tabindex="0" aria-pressed="false" title="點擊切換前後層級">
                                 <div class="ab-win-head">
                                     <span>全球紡織纖維生命週期流向</span>
                                     <span class="ab-win-meta">EMF BENCHMARK</span>
@@ -3417,7 +3418,7 @@ def build_about_overlay_html() -> str:
                                     <div class="ab-flow-bar"><div class="ab-flow-fill" style="width:4%;background:#3E7C74"></div></div>
                                 </div>
                             </div>
-                            <div class="ab-layer-front gw-spotlight">
+                            <div class="ab-layer-front gw-spotlight" role="button" tabindex="0" aria-pressed="true" title="點擊切換前後層級">
                                 <div class="ab-win-head">
                                     <span>服飾碳水足跡與壽命衝擊分佈</span>
                                     <span class="ab-win-meta">44% CO2E SAVED AT 2X WEAR</span>
@@ -3464,9 +3465,10 @@ def build_about_overlay_html() -> str:
             <section id="sec-supply-chain" class="ab-split is-reverse">
                 <div class="ab-showcase">
                     <h2 class="ab-stage-title">供應鏈組織與法規揭露：藏在綠色口號後的漂綠黑箱</h2>
+                    <p class="ab-stage-hint">點擊任一卡片可切換前後層級</p>
                     <div class="ab-stage-fade-y"><div class="ab-stage-fade-x">
                         <div class="ab-overlap-stage">
-                            <div class="ab-layer-back">
+                            <div class="ab-layer-back gw-spotlight" role="button" tabindex="0" aria-pressed="false" title="點擊切換前後層級">
                                 <div class="ab-win-head">
                                     <span>供應鏈高風險稽核紀錄</span>
                                     <span class="ab-win-meta">6 ACTIVE FLAGS</span>
@@ -3476,7 +3478,7 @@ def build_about_overlay_html() -> str:
                                 <div class="ab-trk-row"><span class="ab-trk-dot" style="background:#C88A2E"></span><span class="ab-trk-id">TE-301</span><span>挪用上游布廠企業證書（SC）冒充成衣交易追溯</span></div>
                                 <div class="ab-trk-row"><span class="ab-trk-dot" style="background:#C88A2E"></span><span class="ab-trk-id">CHEM-04</span><span>一般黏膠 CS2 劇毒溶劑、PFAS 含氟防水與資訊黑箱</span></div>
                             </div>
-                            <div class="ab-layer-front gw-spotlight">
+                            <div class="ab-layer-front gw-spotlight" role="button" tabindex="0" aria-pressed="true" title="點擊切換前後層級">
                                 <div class="ab-win-head">
                                     <span>supply-chain-audit / greenwash-diff.check</span>
                                     <span class="ab-win-meta">EmpCo × TE-301</span>
@@ -3548,9 +3550,10 @@ def build_about_overlay_html() -> str:
                 </div>
                 <div class="ab-showcase">
                     <h2 class="ab-stage-title">從纖維分離難度到台灣舊衣去處，一眼看穿回收真相</h2>
+                    <p class="ab-stage-hint">點擊任一卡片可切換前後層級</p>
                     <div class="ab-stage-fade-y"><div class="ab-stage-fade-x">
                         <div class="ab-overlap-stage">
-                            <div class="ab-layer-back">
+                            <div class="ab-layer-back gw-spotlight" role="button" tabindex="0" aria-pressed="false" title="點擊切換前後層級">
                                 <div class="ab-win-head">
                                     <span>混紡回收三級判定階梯</span>
                                     <span class="ab-win-meta">FIBER SEPARATION</span>
@@ -3559,7 +3562,7 @@ def build_about_overlay_html() -> str:
                                 <div class="ab-tier-row" style="border-left-color:#C88A2E"><strong>Tier 2｜同屬性混紡</strong>：棉＋亞麻交織（多降級隔熱棉／擦拭布）</div>
                                 <div class="ab-tier-row" style="border-left-color:#C44444"><strong>Tier 3｜異質＋彈性</strong>：棉滌混紡 / 含 Lycra（實務難分離再生）</div>
                             </div>
-                            <div class="ab-layer-front gw-spotlight">
+                            <div class="ab-layer-front gw-spotlight" role="button" tabindex="0" aria-pressed="true" title="點擊切換前後層級">
                                 <div class="ab-win-head">
                                     <span>台灣環境部資源循環署｜舊衣投入判定</span>
                                     <span class="ab-win-meta">TAIWAN RECYCLING RULE</span>
@@ -3583,9 +3586,10 @@ def build_about_overlay_html() -> str:
             <section id="sec-mission" class="ab-split is-reverse">
                 <div class="ab-showcase">
                     <h2 class="ab-stage-title">雙核心獨立評分，把專業查核門檻還給每一位消費者</h2>
+                    <p class="ab-stage-hint">點擊任一卡片可切換前後層級</p>
                     <div class="ab-stage-fade-y"><div class="ab-stage-fade-x">
                         <div class="ab-overlap-stage">
-                            <div class="ab-layer-back">
+                            <div class="ab-layer-back gw-spotlight" role="button" tabindex="0" aria-pressed="false" title="點擊切換前後層級">
                                 <div class="ab-win-head">
                                     <span>雙核心評估矩陣</span>
                                     <span class="ab-win-meta">HONESTY × IMPACT</span>
@@ -3597,7 +3601,7 @@ def build_about_overlay_html() -> str:
                                     <div class="ab-score-cell"><strong>隱私零落地</strong><br>所有圖片僅於記憶體即時判讀，絕不儲存硬碟</div>
                                 </div>
                             </div>
-                            <div class="ab-layer-front gw-spotlight">
+                            <div class="ab-layer-front gw-spotlight" role="button" tabindex="0" aria-pressed="true" title="點擊切換前後層級">
                                 <div class="ab-win-head">
                                     <span>買衣前 30 秒防漂綠自保清單</span>
                                     <span class="ab-win-meta">CONSUMER CHECKLIST</span>
@@ -3673,7 +3677,7 @@ _PARENT_FX_HTML_TEMPLATE = """
                 doc.head.appendChild(m);
             }
 
-            var TARGET_VERSION = 14;
+            var TARGET_VERSION = 15;
             if (win.__gwFxVersion === TARGET_VERSION) {
                 if (typeof win.__gwFxRefresh === "function") {
                     win.__gwFxRefresh();
@@ -3693,7 +3697,7 @@ _PARENT_FX_HTML_TEMPLATE = """
                 "use strict";
                 var win = window;
                 var doc = document;
-                win.__gwFxVersion = 14;
+                win.__gwFxVersion = 15;
 
                 var cleanups = [];
                 var on = function(target, type, fn, opts) {
@@ -4236,11 +4240,29 @@ _PARENT_FX_HTML_TEMPLATE = """
                 };
                 var resetAboutReveals = function() {
                     if (!overlay) return;
+                    var stages = overlay.querySelectorAll(".ab-overlap-stage");
+                    for (var s = 0; s < stages.length; s++) {
+                        stages[s].classList.remove("is-swapped", "is-interacted");
+                        var backEl = stages[s].querySelector(".ab-layer-back");
+                        var frontEl = stages[s].querySelector(".ab-layer-front");
+                        if (backEl) backEl.setAttribute("aria-pressed", "false");
+                        if (frontEl) frontEl.setAttribute("aria-pressed", "true");
+                    }
                     var shown = overlay.querySelectorAll(".ab-rv-in");
                     for (var i = 0; i < shown.length; i++) {
                         shown[i].classList.remove("ab-rv-in");
                         if (revealObs) revealObs.observe(shown[i]);
                     }
+                };
+                var toggleOverlapStage = function(stage) {
+                    if (!stage) return;
+                    stage.classList.add("is-interacted");
+                    var nextSwapped = !stage.classList.contains("is-swapped");
+                    stage.classList.toggle("is-swapped", nextSwapped);
+                    var backEl = stage.querySelector(".ab-layer-back");
+                    var frontEl = stage.querySelector(".ab-layer-front");
+                    if (backEl) backEl.setAttribute("aria-pressed", String(nextSwapped));
+                    if (frontEl) frontEl.setAttribute("aria-pressed", String(!nextSwapped));
                 };
 
                 var openAbout = function() {
@@ -4301,6 +4323,16 @@ _PARENT_FX_HTML_TEMPLATE = """
                             e.preventDefault();
                             targetEl.scrollIntoView({ behavior: "smooth", block: "start" });
                         }
+                        return;
+                    }
+                    var abLayer = t.closest(".ab-layer-back, .ab-layer-front");
+                    if (abLayer) {
+                        var sel = win.getSelection ? String(win.getSelection()).trim() : "";
+                        if (!sel) {
+                            var stage = abLayer.closest(".ab-overlap-stage");
+                            if (stage) toggleOverlapStage(stage);
+                        }
+                        return;
                     }
                 });
                 on(doc, "keydown", function(e) {
@@ -4309,6 +4341,13 @@ _PARENT_FX_HTML_TEMPLATE = """
                             closeAbout();
                         } else if (doc.body && doc.body.classList.contains("gw-hist-open") && !doc.querySelector('[data-baseweb="popover"]')) {
                             closeHistory();
+                        }
+                    } else if ((e.key === "Enter" || e.key === " ") && e.target && e.target.closest) {
+                        var abKeyLayer = e.target.closest(".ab-layer-back, .ab-layer-front");
+                        if (abKeyLayer) {
+                            e.preventDefault();
+                            var keyStage = abKeyLayer.closest(".ab-overlap-stage");
+                            if (keyStage) toggleOverlapStage(keyStage);
                         }
                     }
                 });
@@ -4375,9 +4414,9 @@ def _get_parent_fx_boot_html() -> str:
     return _PARENT_FX_HTML_TEMPLATE.replace("__ABOUT_HTML_JSON__", about_html_json)
 
 
-if st.session_state.get("_gw_fx_booted_v") != 14:
+if st.session_state.get("_gw_fx_booted_v") != 15:
     components.html(_get_parent_fx_boot_html(), height=0)
-    st.session_state["_gw_fx_booted_v"] = 14
+    st.session_state["_gw_fx_booted_v"] = 15
 else:
     components.html(_PARENT_FX_REFRESH_HTML, height=0)
 st.markdown(
@@ -5139,8 +5178,12 @@ body.gw-hist-open .gw-hist-drawer{
 /* Linear 式雙層重疊展示側 ＋ 右側＆底部純 Alpha 透明漸隱遮罩 */
 .ab-showcase{min-width:0}
 .ab-stage-title{
-  margin:0 0 1.35rem;font-size:clamp(1.55rem,2.5vw,2.15rem);font-weight:700;
+  margin:0 0 .45rem;font-size:clamp(1.55rem,2.5vw,2.15rem);font-weight:700;
   letter-spacing:-.02em;line-height:1.24;color:#1A2128;
+}
+.ab-stage-hint{
+  margin:0 0 1.05rem;font-size:.78rem;font-weight:500;
+  color:#626C76;letter-spacing:.02em;
 }
 .ab-stage-fade-y{
   -webkit-mask-image:linear-gradient(to bottom,#000 0%,#000 72%,transparent 100%);
@@ -5151,18 +5194,78 @@ body.gw-hist-open .gw-hist-drawer{
   mask-image:linear-gradient(to right,#000 0%,#000 78%,transparent 100%);
 }
 .ab-overlap-stage{position:relative;padding:4px 4px 18px}
+.ab-layer-back,.ab-layer-front{
+  position:relative;cursor:pointer;
+}
+.ab-layer-back:focus-visible,.ab-layer-front:focus-visible{
+  outline:2px solid rgba(74,111,104,.55);outline-offset:2px;
+}
 .ab-layer-back{
-  width:76%;background:rgba(224,227,232,.72);
-  border:1px solid rgba(42,49,56,.13);border-radius:14px;
-  padding:1rem 1.1rem 2.2rem;opacity:.84;
+  z-index:1;width:76%;
+  background:rgba(224,227,232,.74)!important;
+  border:1px solid rgba(42,49,56,.13)!important;border-radius:14px;
+  padding:1rem 1.1rem 2.2rem;
   box-shadow:0 10px 28px rgba(26,32,38,.08);
 }
 .ab-layer-front{
-  position:relative;z-index:2;width:82%;margin-left:auto;margin-top:-172px;
-  background:rgba(248,247,244,.96)!important;
+  z-index:3;width:82%;margin-left:auto;margin-top:-172px;
+  background:rgba(248,247,244,.97)!important;
   border:1px solid rgba(42,49,56,.15)!important;border-radius:14px;
   padding:1.05rem 1.15rem 1.25rem;
   box-shadow:0 22px 48px rgba(26,32,38,.14),0 3px 10px rgba(26,32,38,.06);
+}
+.ab-overlap-stage:not(.is-swapped) .ab-layer-back:not(.ab-rv-armed),
+.ab-overlap-stage:not(.is-swapped) .ab-layer-back.ab-rv-in{
+  opacity:.84;transform:translate3d(0,0,0) scale(.988);
+}
+.ab-overlap-stage:not(.is-swapped) .ab-layer-front:not(.ab-rv-armed),
+.ab-overlap-stage:not(.is-swapped) .ab-layer-front.ab-rv-in{
+  opacity:1;transform:translate3d(0,0,0) scale(1);
+}
+.ab-overlap-stage.is-swapped .ab-layer-back{
+  z-index:3;
+  background:rgba(248,247,244,.97)!important;
+  border-color:rgba(42,49,56,.16)!important;
+  box-shadow:0 22px 48px rgba(26,32,38,.15),0 3px 10px rgba(26,32,38,.06);
+}
+.ab-overlap-stage.is-swapped .ab-layer-back:not(.ab-rv-armed),
+.ab-overlap-stage.is-swapped .ab-layer-back.ab-rv-in{
+  opacity:1;transform:translate3d(0,-4px,0) scale(1.01);
+}
+.ab-overlap-stage.is-swapped .ab-layer-front{
+  z-index:1;
+  background:rgba(224,227,232,.74)!important;
+  border-color:rgba(42,49,56,.13)!important;
+  box-shadow:0 10px 28px rgba(26,32,38,.08);
+}
+.ab-overlap-stage.is-swapped .ab-layer-front:not(.ab-rv-armed),
+.ab-overlap-stage.is-swapped .ab-layer-front.ab-rv-in{
+  opacity:.82;transform:translate3d(0,5px,0) scale(.985);
+}
+.ab-overlap-stage:not(.is-swapped) .ab-layer-back.ab-rv-in:hover,
+.ab-overlap-stage:not(.is-swapped) .ab-layer-back:not(.ab-rv-armed):hover{
+  opacity:.94;transform:translate3d(0,-4px,0) scale(.996);
+  border-color:rgba(74,111,104,.40)!important;
+}
+.ab-overlap-stage.is-swapped .ab-layer-front.ab-rv-in:hover,
+.ab-overlap-stage.is-swapped .ab-layer-front:not(.ab-rv-armed):hover{
+  opacity:.94;transform:translate3d(0,1px,0) scale(.994);
+  border-color:rgba(74,111,104,.40)!important;
+}
+.ab-overlap-stage:not(.is-swapped) .ab-layer-back::before,
+.ab-overlap-stage:not(.is-swapped) .ab-layer-back::after,
+.ab-overlap-stage.is-swapped .ab-layer-front::before,
+.ab-overlap-stage.is-swapped .ab-layer-front::after{
+  opacity:0!important;
+}
+.ab-overlap-stage.is-interacted .ab-layer-back,
+.ab-overlap-stage.is-interacted .ab-layer-front{
+  transition:
+    transform .38s cubic-bezier(.22,1,.36,1) 0ms,
+    opacity .30s ease 0ms,
+    background-color .30s ease 0ms,
+    border-color .22s ease 0ms,
+    box-shadow .38s cubic-bezier(.22,1,.36,1) 0ms;
 }
 @media (max-width:768px){
   .ab-layer-back{width:92%;padding-bottom:1.4rem}
@@ -5204,11 +5307,11 @@ body.gw-hist-open .gw-hist-drawer{
 
 /* 視覺 2：Linear 清單 ＋ 紅綠 Diff 查核窗 */
 .ab-trk-row{
-  display:flex;align-items:center;gap:8px;padding:.38rem .2rem;
-  border-bottom:1px solid rgba(42,49,56,.07);font-size:.78rem;color:#2E3640;white-space:nowrap;overflow:hidden;
+  display:flex;align-items:flex-start;gap:8px;padding:.42rem .2rem;
+  border-bottom:1px solid rgba(42,49,56,.07);font-size:.78rem;line-height:1.45;color:#2E3640;white-space:normal;
 }
 .ab-trk-row:last-child{border-bottom:none}
-.ab-trk-dot{width:8px;height:8px;border-radius:999px;flex-shrink:0}
+.ab-trk-dot{width:8px;height:8px;border-radius:999px;flex-shrink:0;margin-top:5px}
 .ab-trk-id{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.71rem;color:#5A646E;flex-shrink:0}
 .ab-diff-list{display:flex;flex-direction:column;gap:4px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.76rem}
 .ab-diff-line{
@@ -5320,7 +5423,7 @@ body.gw-about-open #gw-about-overlay{
     transform .74s cubic-bezier(.16,1,.3,1) var(--ab-delay,0ms);
 }
 @media (prefers-reduced-motion:reduce){
-  #root,#gw-about-overlay,.st-key-gw_left_hist_drawer,.gw-hist-drawer,.st-key-gw_bottom_dock,.gw-fixed-dock,.block-container{transition:none!important}
+  #root,#gw-about-overlay,.st-key-gw_left_hist_drawer,.gw-hist-drawer,.st-key-gw_bottom_dock,.gw-fixed-dock,.block-container,.ab-layer-back,.ab-layer-front{transition:none!important}
   #root,#gw-about-overlay{transform:none!important}
   .gw-star.is-filled.is-radiant{animation:none!important;transform:none!important;filter:drop-shadow(0 0 4px rgba(245,180,24,.55))!important}
   .ab-rv-armed,.ab-rv-armed.ab-rv-left,.ab-rv-armed.ab-rv-right,.ab-rv-armed.ab-rv-back,.ab-rv-armed.ab-rv-front{
