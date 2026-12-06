@@ -3371,25 +3371,25 @@ def build_about_overlay_html() -> str:
             <section id="sec-shopping" class="ab-split">
                 <div class="ab-copy">
                     <p class="ab-lead">
-                        全球每年消耗 5,300 萬公噸紡織纖維，<span class="ab-muted">卻有高達 87% 最終走向掩埋或焚化。</span>
+                        全球服飾業每年消耗逾 5,300 萬公噸纖維，<span class="ab-muted">卻有高達 87% 最終走向掩埋或焚化。</span>
                     </p>
                     <div class="ab-feat-group">
                         <div class="ab-feat-label">關鍵環境衝擊</div>
                         <div class="ab-feat-list">
                             <div class="ab-feat-item">
                                 衣到衣閉環回收率 &lt; 1%
-                                <span class="ab-feat-sub">超過 97% 仍仰賴原生石化與棉花原料，消費後回到新衣循環不到 0.1%（Ellen MacArthur Foundation）。</span>
+                                <span class="ab-feat-sub">超過 97% 仍仰賴原生石化與棉花原料，絕大多數舊衣無法回到新衣循環（Ellen MacArthur Foundation；消費後閉環再生更低於 0.1%）。</span>
                             </div>
                             <div class="ab-feat-item">
                                 年耗淡水 930 億立方公尺
-                                <span class="ab-feat-sub">佔全球 4% 淡水與 20% 工業水污染；傳統慣行棉 1 公斤耗水 4,300 公升並耗全球 16% 農藥。</span>
+                                <span class="ab-feat-sub">佔全球 4% 淡水取用量，紡織染整佔 20% 工業水污染；傳統慣行棉每公斤總水足跡約 8,900–10,000 公升，並消耗全球約 16% 殺蟲劑。</span>
                             </div>
                             <div class="ab-feat-item">
                                 每年 50 萬公噸塑膠微粒入海
-                                <span class="ab-feat-sub">聚酯、尼龍與彈性纖維機洗脫落微纖維，佔海洋初級微塑膠約 35%，約 40% 穿透污水處理廠。</span>
+                                <span class="ab-feat-sub">聚酯、尼龍與彈性纖維機洗脫落的微纖維，約佔海洋初級微塑膠 35%（IUCN），最高可達 40% 穿透傳統污水處理廠。</span>
                             </div>
                             <div class="ab-feat-item">
-                                單衣穿著次數下滑 36%
+                                單件衣物平均穿著次數下滑 36%
                                 <span class="ab-feat-sub">產量 15 年翻倍、超快時尚單品常僅穿 7–10 次即淘汰；反之，穿著次數倍增可減碳 44%。</span>
                             </div>
                         </div>
@@ -3402,7 +3402,7 @@ def build_about_overlay_html() -> str:
                         <div class="ab-overlap-stage">
                             <div class="ab-layer-back gw-spotlight" role="button" tabindex="0" aria-pressed="false" title="點擊切換前後層級">
                                 <div class="ab-win-head">
-                                    <span>全球紡織纖維生命週期流向</span>
+                                    <span>全球服飾纖維生命週期流向</span>
                                     <span class="ab-win-meta">EMF BENCHMARK</span>
                                 </div>
                                 <div class="ab-flow-row">
@@ -3411,16 +3411,16 @@ def build_about_overlay_html() -> str:
                                 </div>
                                 <div class="ab-flow-row">
                                     <div class="ab-flow-label"><span>降級隔熱棉／擦拭布</span><span>12%</span></div>
-                                    <div class="ab-flow-bar"><div class="ab-flow-fill" style="width:28%;background:#C88A2E"></div></div>
+                                    <div class="ab-flow-bar"><div class="ab-flow-fill" style="width:12%;background:#C88A2E"></div></div>
                                 </div>
                                 <div class="ab-flow-row">
                                     <div class="ab-flow-label"><span>衣到衣閉環再生</span><span>&lt; 1%</span></div>
-                                    <div class="ab-flow-bar"><div class="ab-flow-fill" style="width:4%;background:#3E7C74"></div></div>
+                                    <div class="ab-flow-bar"><div class="ab-flow-fill" style="width:2%;background:#3E7C74"></div></div>
                                 </div>
                             </div>
                             <div class="ab-layer-front gw-spotlight" role="button" tabindex="0" aria-pressed="true" title="點擊切換前後層級">
                                 <div class="ab-win-head">
-                                    <span>服飾碳水足跡與壽命衝擊分佈</span>
+                                    <span>服飾碳排、水足跡與壽命衝擊分佈</span>
                                     <span class="ab-win-meta">44% CO2E SAVED AT 2X WEAR</span>
                                 </div>
                                 <div class="ab-plot-wrap">
@@ -3471,12 +3471,12 @@ def build_about_overlay_html() -> str:
                             <div class="ab-layer-back gw-spotlight" role="button" tabindex="0" aria-pressed="false" title="點擊切換前後層級">
                                 <div class="ab-win-head">
                                     <span>供應鏈高風險稽核紀錄</span>
-                                    <span class="ab-win-meta">6 ACTIVE FLAGS</span>
+                                    <span class="ab-win-meta">4 ACTIVE FLAGS</span>
                                 </div>
-                                <div class="ab-trk-row"><span class="ab-trk-dot" style="background:#C44444"></span><span class="ab-trk-id">EU-2026</span><span>無實據 Eco-Friendly / Green 禁用，最高罰年營收 4%</span></div>
+                                <div class="ab-trk-row"><span class="ab-trk-dot" style="background:#C44444"></span><span class="ab-trk-id">EU-2026</span><span>禁用無實據 Eco-Friendly / Green，跨境違規罰款上限至少達年營收 4%</span></div>
                                 <div class="ab-trk-row"><span class="ab-trk-dot" style="background:#C44444"></span><span class="ab-trk-id">UL-SIN</span><span>以 20% 再生紗或 STANDARD 100 掩蓋異質混紡</span></div>
                                 <div class="ab-trk-row"><span class="ab-trk-dot" style="background:#C88A2E"></span><span class="ab-trk-id">TE-301</span><span>挪用上游布廠企業證書（SC）冒充成衣交易追溯</span></div>
-                                <div class="ab-trk-row"><span class="ab-trk-dot" style="background:#C88A2E"></span><span class="ab-trk-id">CHEM-04</span><span>一般黏膠 CS2 劇毒溶劑、PFAS 含氟防水與資訊黑箱</span></div>
+                                <div class="ab-trk-row"><span class="ab-trk-dot" style="background:#C88A2E"></span><span class="ab-trk-id">CHEM-04</span><span>一般黏膠纖維（嫘縈）CS₂ 劇毒溶劑、PFAS 含氟防潑水與資訊黑箱</span></div>
                             </div>
                             <div class="ab-layer-front gw-spotlight" role="button" tabindex="0" aria-pressed="true" title="點擊切換前後層級">
                                 <div class="ab-win-head">
@@ -3485,7 +3485,7 @@ def build_about_overlay_html() -> str:
                                 </div>
                                 <div class="ab-diff-list">
                                     <div class="ab-diff-line is-del"><span class="ab-diff-ln">01</span><span>- 品牌宣稱：「100% 純淨環保竹纖、愛地球認證（附自繪綠葉章）」</span></div>
-                                    <div class="ab-diff-line is-add"><span class="ab-diff-ln">02</span><span>+ 實測判讀：化學抽絲黏膠＋彈性纖維，缺 OCS/GOTS 證號與 QR</span></div>
+                                    <div class="ab-diff-line is-add"><span class="ab-diff-ln">02</span><span>+ 實測判讀：實為化學抽絲黏膠（嫘縈）＋彈性纖，無 FSC 來源與可驗標章編號</span></div>
                                     <div class="ab-diff-line is-del"><span class="ab-diff-ln">03</span><span>- 常見誤導：僅含 20% rPET 或僅取無毒 STANDARD 100 即喊全件永續</span></div>
                                     <div class="ab-diff-line is-add"><span class="ab-diff-ln">04</span><span>+ 規範門檻：GRS 吊牌須 ≥ 50% 且具品牌端字號；EmpCo 禁空泛詞</span></div>
                                     <div class="ab-diff-line is-ctx"><span class="ab-diff-ln">05</span><span>  台灣環境部指引：真實有效・範圍相稱・禁模糊絕對用語</span></div>
@@ -3496,26 +3496,26 @@ def build_about_overlay_html() -> str:
                 </div>
                 <div class="ab-copy">
                     <p class="ab-lead">
-                        歐盟 EmpCo 指令將於 2026 年全面開罰，<span class="ab-muted">無實據的環保與天然宣稱不再被允許。</span>
+                        歐盟 EmpCo 指令已於 2026 年 9 月正式生效，<span class="ab-muted">無實據的環保與天然宣稱不再被允許。</span>
                     </p>
                     <div class="ab-feat-group">
                         <div class="ab-feat-label">供應鏈組織與法規揭露紅線</div>
                         <div class="ab-feat-list">
                             <div class="ab-feat-item">
-                                歐盟 Directive (EU) 2024/825（2026.9 生效）
-                                <span class="ab-feat-sub">禁用無佐證 Eco-Friendly／Green／Natural、禁自創標章與碳權抵換「碳中和」，違者最高罰年營收 4%。</span>
+                                歐盟 Directive (EU) 2024/825（2026.9.27 生效）
+                                <span class="ab-feat-sub">禁用無佐證 Eco-Friendly／Green／Natural、禁自創標章與碳權抵換「碳中和」，跨境重大違規罰款上限至少須達年營收 4%。</span>
                             </div>
                             <div class="ab-feat-item">
                                 UL Solutions / TerraChoice 漂綠七宗罪
-                                <span class="ab-feat-sub">揪出自繪綠葉假標籤、拿早禁偶氮染料當賣點，或藉局部回收亮點掩蓋微塑膠與不可回收代價。</span>
+                                <span class="ab-feat-sub">揪出自繪綠葉假標籤、拿法定已禁用的致癌偶氮染料當賣點，或藉局部回收亮點掩蓋微塑膠與不可回收代價。</span>
                             </div>
                             <div class="ab-feat-item">
                                 Textile Exchange 證號斷鏈查核
                                 <span class="ab-feat-sub">嚴查企業證書（SC）冒充單品、上游布廠編號誤印與未達 GRS ≥ 50% 吊牌門檻之局部再生誇大。</span>
                             </div>
                             <div class="ab-feat-item">
-                                台灣環境部 2026 反漂綠與濕加工化學警訊
-                                <span class="ab-feat-sub">揭露無來源黏膠（CS₂ 與毀林風險）、PFAS 含氟永久化學品及網購刻意隱匿材質成分之資訊黑箱。</span>
+                                台灣反漂綠指引與濕加工化學警訊
+                                <span class="ab-feat-sub">對照台灣環境部「真實有效、範圍相稱、禁模糊用語」原則，同時揭露無來源黏膠纖維（CS₂ 與毀林風險）、PFAS 含氟永久化學品及網購隱匿成分等資訊黑箱。</span>
                             </div>
                         </div>
                     </div>
@@ -3535,7 +3535,7 @@ def build_about_overlay_html() -> str:
                             </div>
                             <div class="ab-feat-item">
                                 第二級｜僅能降級利用（同屬性混紡）
-                                <span class="ab-feat-sub">同類天然纖交織多僅能物理破碎為隔熱棉或擦拭布，難以變回高強度成衣紗線。</span>
+                                <span class="ab-feat-sub">同屬性纖維交織（如棉麻混紡）多僅能物理破碎為隔熱棉或擦拭布，難以變回高強度成衣紗線。</span>
                             </div>
                             <div class="ab-feat-item">
                                 第三級｜實質回收死角（異質混紡／彈性纖）
@@ -3560,7 +3560,7 @@ def build_about_overlay_html() -> str:
                                 </div>
                                 <div class="ab-tier-row" style="border-left-color:#347660"><strong>Tier 1｜單一純質</strong>：100% 棉 / 聚酯 / 萊賽爾（可熔融或溶解再生）</div>
                                 <div class="ab-tier-row" style="border-left-color:#C88A2E"><strong>Tier 2｜同屬性混紡</strong>：棉＋亞麻交織（多降級隔熱棉／擦拭布）</div>
-                                <div class="ab-tier-row" style="border-left-color:#C44444"><strong>Tier 3｜異質＋彈性</strong>：棉滌混紡 / 含 Lycra（實務難分離再生）</div>
+                                <div class="ab-tier-row" style="border-left-color:#C44444"><strong>Tier 3｜異質＋彈性</strong>：棉與聚酯混紡 / 含 Lycra 彈性纖（實務難分離再生）</div>
                             </div>
                             <div class="ab-layer-front gw-spotlight" role="button" tabindex="0" aria-pressed="true" title="點擊切換前後層級">
                                 <div class="ab-win-head">
@@ -3570,11 +3570,11 @@ def build_about_overlay_html() -> str:
                                 <div class="ab-tw-split">
                                     <div class="ab-tw-col is-ok">
                                         <strong>✅ 可投舊衣回收箱（乾淨堪用）</strong>
-                                        外衣、T 恤、襯衫、外褲、牛仔褲、裙裝、洋裝、外套、西裝、毛衣
+                                        外衣、T 恤、襯衫、背心、外褲、牛仔褲、裙裝、洋裝、外套、西裝、毛衣
                                     </div>
                                     <div class="ab-tw-col is-no">
                                         <strong>❌ 嚴禁投入（交一般垃圾車）</strong>
-                                        內衣褲、襪子、泳衣、毛巾浴巾、床單棉被、破損發霉、鞋包皮帶玩偶
+                                        內衣褲、襪子、泳衣、毛巾浴巾、床單棉被、破損發霉衣物、鞋包皮帶玩偶
                                     </div>
                                 </div>
                                 <div class="ab-tw-foot">淘汰順序：修補續穿 → 二手轉贈或公益 → 清潔乾燥後投入合法回收箱</div>
@@ -3607,7 +3607,7 @@ def build_about_overlay_html() -> str:
                                     <span class="ab-win-meta">CONSUMER CHECKLIST</span>
                                 </div>
                                 <div class="ab-chk-row"><span class="ab-chk-num">1</span><span><strong>追問精確比例：</strong>看到「含再生聚酯／有機棉」務必核對完整成分百分比與彈性纖維。</span></div>
-                                <div class="ab-chk-row"><span class="ab-chk-num">2</span><span><strong>有標章必查證號：</strong>認明 GOTS、GRS、MADE IN GREEN 或 bluesign® 可驗編號／QR，不信無號綠葉章。</span></div>
+                                <div class="ab-chk-row"><span class="ab-chk-num">2</span><span><strong>有標章必查證號：</strong>認明 GOTS、GRS、MADE IN GREEN 可驗編號／QR 或 bluesign®（bluepass）官方驗證，不信無號綠葉章。</span></div>
                                 <div class="ab-chk-row"><span class="ab-chk-num">3</span><span><strong>分清無毒與永續：</strong>STANDARD 100 僅代表出廠無毒殘留，不等於有機或可回收。</span></div>
                                 <div class="ab-chk-row"><span class="ab-chk-num">4</span><span><strong>先算單次穿著成本：</strong>選單一純質耐穿款式，多穿一年就等於實質減碳與減廢。</span></div>
                             </div>
@@ -3643,7 +3643,7 @@ def build_about_overlay_html() -> str:
             </section>
             <div class="ab-cta-band">
                 <h3 class="ab-cta-title">準備好看懂手邊那件衣服的真實成分了嗎？</h3>
-                <p class="ab-cta-sub">回到檢驗工作台，拍下水洗標或貼上網購賣場規格，30 秒完成雙核心永續體檢。</p>
+                <p class="ab-cta-sub">回到檢驗工作台，拍下水洗標或貼上網購賣場規格，快速完成雙核心永續體檢。</p>
                 <div class="ab-cta-btn-ring">
                     <button type="button" class="ab-cta-btn" data-gw-close-about="1">🔍 回到首頁，立即檢驗手邊衣物</button>
                 </div>
@@ -3655,7 +3655,7 @@ def build_about_overlay_html() -> str:
 
 # --- 建築質感磨砂玻璃 ＋ 游標聚光邊框 ＋ 真實游標追蹤水波紋 ＋ 零延遲純前端專題層 ---
 # 防止瀏覽器自動翻譯改寫文字節點導致 React removeChild 崩潰，並將互動引擎直接注入主視窗常駐環境，避免 Streamlit 重繪銷毀 iframe 導致動畫失效
-_GW_FX_VERSION = 16
+_GW_FX_VERSION = 17
 _PARENT_FX_HTML_TEMPLATE = """
     <script>
     (function() {
