@@ -5045,7 +5045,7 @@ section[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!i
   left:16px!important;top:16px!important;bottom:16px!important;
   width:276px!important;max-width:276px!important;
   z-index:120!important;
-  margin:0!important;padding:.45rem .8rem 1.05rem!important;
+  margin:0!important;padding:0 .8rem 1.05rem!important;
   border-radius:20px!important;
   background:rgba(241,238,233,.92)!important;
   border:1px solid rgba(255,255,255,.60)!important;
@@ -5078,20 +5078,32 @@ body.gw-hist-open .gw-hist-drawer{
 .gw-hist-drawer [data-testid="stVerticalBlock"],.st-key-gw_left_hist_drawer [data-testid="stVerticalBlock"]{gap:.42rem!important}
 .gw-hist-drawer [data-testid="stHorizontalBlock"],.st-key-gw_left_hist_drawer [data-testid="stHorizontalBlock"]{gap:.36rem!important;align-items:center!important}
 .gw-hist-drawer .stElementContainer,.st-key-gw_left_hist_drawer .stElementContainer{margin-bottom:0!important}
-.st-key-gw_left_hist_drawer > [data-testid="stVerticalBlock"],
-.gw-hist-drawer > [data-testid="stVerticalBlock"]{
-  overflow:visible!important;
-}
-.st-key-gw_hist_drawer_head{
+.st-key-gw_left_hist_drawer > [data-testid="stLayoutWrapper"]:has(> .st-key-gw_hist_drawer_head),
+.gw-hist-drawer > [data-testid="stLayoutWrapper"]:has(> .st-key-gw_hist_drawer_head),
+.st-key-gw_left_hist_drawer > .st-key-gw_hist_drawer_head,
+.gw-hist-drawer > .st-key-gw_hist_drawer_head,
+.st-key-gw_left_hist_drawer > div > [data-testid="stVerticalBlock"] > :has(.st-key-gw_hist_drawer_head),
+.gw-hist-drawer > div > [data-testid="stVerticalBlock"] > :has(.st-key-gw_hist_drawer_head){
   position:sticky!important;
   top:0!important;
-  z-index:25!important;
+  z-index:30!important;
+  flex:0 0 auto!important;
   background:rgba(241,238,233,.96)!important;
-  backdrop-filter:blur(10px)!important;-webkit-backdrop-filter:blur(10px)!important;
-  padding:.45rem 0 .38rem!important;
+  backdrop-filter:blur(12px)!important;-webkit-backdrop-filter:blur(12px)!important;
+  padding:.82rem .8rem .48rem!important;
+  margin:0 -.8rem!important;
+  width:calc(100% + 1.6rem)!important;
+  max-width:calc(100% + 1.6rem)!important;
+  box-sizing:border-box!important;
+  border-bottom:1px solid rgba(42,49,56,.07)!important;
+  box-shadow:0 4px 12px -6px rgba(34,40,48,.14)!important;
+}
+.st-key-gw_hist_drawer_head{
+  background:transparent!important;
+  padding:0!important;
   margin:0!important;
-  border-radius:12px 12px 8px 8px!important;
-  box-shadow:0 8px 14px -10px rgba(34,40,48,.22)!important;
+  box-shadow:none!important;
+  border-radius:0!important;
 }
 .gw-hist-head-title{
   font-size:.98rem;font-weight:700;color:#1F262E;line-height:1.25;
