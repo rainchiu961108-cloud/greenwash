@@ -4570,7 +4570,21 @@ body::before{
 }
 .stApp{color:#222830!important}
 #root,.stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"]{position:relative;z-index:1}
-header[data-testid="stHeader"]{background:transparent!important;border-bottom:none!important;box-shadow:none!important}
+header[data-testid="stHeader"]{
+  background:transparent!important;border-bottom:none!important;box-shadow:none!important;
+  pointer-events:none!important;
+}
+header[data-testid="stHeader"] [data-testid="stToolbar"]{
+  pointer-events:none!important;
+}
+header[data-testid="stHeader"] [data-testid="stToolbar"] button,
+header[data-testid="stHeader"] [data-testid="stToolbar"] a,
+header[data-testid="stHeader"] [data-testid="stToolbar"] [role="button"],
+header[data-testid="stHeader"] [data-testid="stStatusWidget"],
+header[data-testid="stHeader"] [data-testid="stMainMenu"],
+header[data-testid="stHeader"] [data-testid="stAppDeployButton"]{
+  pointer-events:auto!important;
+}
 [data-testid="stDecoration"]{display:none!important}
 [data-testid="stToolbar"]{opacity:.65}
 section[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!important}
@@ -5023,13 +5037,15 @@ section[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!i
 /* 左側懸浮紀錄欄（常駐純前端 0ms GPU 雙向滑入滑出，絕不干擾主舞台與浮島節點） */
 .gw-hist-drawer-anchor,.gw-hist-active-flag{display:none}
 [data-testid="stElementContainer"]:has(.gw-hist-active-flag),
-.stElementContainer:has(.gw-hist-active-flag){display:none!important}
+.stElementContainer:has(.gw-hist-active-flag),
+[data-testid="stElementContainer"]:has(.gw-hist-drawer-anchor),
+.stElementContainer:has(.gw-hist-drawer-anchor){display:none!important}
 .st-key-gw_left_hist_drawer,.gw-hist-drawer{
   position:fixed!important;
   left:16px!important;top:16px!important;bottom:16px!important;
   width:276px!important;max-width:276px!important;
   z-index:120!important;
-  margin:0!important;padding:.92rem .8rem 1.05rem!important;
+  margin:0!important;padding:.45rem .8rem 1.05rem!important;
   border-radius:20px!important;
   background:rgba(241,238,233,.92)!important;
   border:1px solid rgba(255,255,255,.60)!important;
@@ -5062,6 +5078,21 @@ body.gw-hist-open .gw-hist-drawer{
 .gw-hist-drawer [data-testid="stVerticalBlock"],.st-key-gw_left_hist_drawer [data-testid="stVerticalBlock"]{gap:.42rem!important}
 .gw-hist-drawer [data-testid="stHorizontalBlock"],.st-key-gw_left_hist_drawer [data-testid="stHorizontalBlock"]{gap:.36rem!important;align-items:center!important}
 .gw-hist-drawer .stElementContainer,.st-key-gw_left_hist_drawer .stElementContainer{margin-bottom:0!important}
+.st-key-gw_left_hist_drawer > [data-testid="stVerticalBlock"],
+.gw-hist-drawer > [data-testid="stVerticalBlock"]{
+  overflow:visible!important;
+}
+.st-key-gw_hist_drawer_head{
+  position:sticky!important;
+  top:0!important;
+  z-index:25!important;
+  background:rgba(241,238,233,.96)!important;
+  backdrop-filter:blur(10px)!important;-webkit-backdrop-filter:blur(10px)!important;
+  padding:.45rem 0 .38rem!important;
+  margin:0!important;
+  border-radius:12px 12px 8px 8px!important;
+  box-shadow:0 8px 14px -10px rgba(34,40,48,.22)!important;
+}
 .gw-hist-head-title{
   font-size:.98rem;font-weight:700;color:#1F262E;line-height:1.25;
   display:flex;align-items:center;gap:.38rem;margin:0;padding:0;
@@ -5923,11 +5954,13 @@ with st.container(border=True, key="gw_bottom_dock"):
                     display_name = latest_check.get("title") or latest_check.get("domain") or "商品網頁"
                     st.success(f"✅ 網址可用（免截圖）｜{display_name}")
                     st.caption("💡 分析時將由 AI 直接讀取此網頁完整內容（可再搭配下方補傳照片交叉核對）。")
-                    st.button("🗑️ 移除網址", key="gw_url_clear_btn", use_container_width=True, on_click=_cb_clear_url)
                 else:
                     st.warning(f"⚠️ {latest_check.get('reason', '此網址無法自動讀取，請改用下方上傳截圖。')}")
             elif latest_url_raw:
                 st.caption("👆 請點右側「確認」檢測網址是否可讀取（不會消耗分析額度）。")
+
+            if latest_url_raw or latest_matches:
+                st.button("🗑️ 清除網址", key="gw_url_clear_btn", use_container_width=True, on_click=_cb_clear_url)
 
             st.divider()
             st.markdown("##### 📎 新增衣物照片")
@@ -5983,31 +6016,32 @@ with st.container(border=True, key="gw_bottom_dock"):
 # --- 左側懸浮紀錄欄（常駐掛載於固定位置，開關純前端 GPU 動畫 0ms 零延遲） ---
 with st.container(border=True, key="gw_left_hist_drawer"):
     st.markdown('<span class="gw-hist-drawer-anchor"></span>', unsafe_allow_html=True)
-    if auth_user and HAS_SUPABASE:
-        hd_title, hd_ref, hd_close = st.columns([3.0, 0.95, 0.95], vertical_alignment="center")
-    else:
-        hd_title, hd_close = st.columns([3.9, 0.95], vertical_alignment="center")
-        hd_ref = None
+    with st.container(key="gw_hist_drawer_head"):
+        if auth_user and HAS_SUPABASE:
+            hd_title, hd_ref, hd_close = st.columns([3.0, 0.95, 0.95], vertical_alignment="center")
+        else:
+            hd_title, hd_close = st.columns([3.9, 0.95], vertical_alignment="center")
+            hd_ref = None
 
-    with hd_title:
-        drawer_title = "☁️ 雲端紀錄" if auth_user else "🕘 檢驗紀錄"
-        st.markdown(f'<div class="gw-hist-head-title">{drawer_title}</div>', unsafe_allow_html=True)
+        with hd_title:
+            drawer_title = "☁️ 雲端紀錄" if auth_user else "🕘 檢驗紀錄"
+            st.markdown(f'<div class="gw-hist-head-title">{drawer_title}</div>', unsafe_allow_html=True)
 
-    if hd_ref is not None:
-        with hd_ref:
-            if st.button("🔄", key="drawer_refresh_btn", help="重新同步雲端紀錄", use_container_width=True):
-                ok_ref, fresh_rows, err_ref = fetch_cloud_records(SUPABASE_URL, SUPABASE_KEY, auth_user)
-                if ok_ref:
-                    st.session_state["cloud_history"] = fresh_rows
-                    st.rerun()
-                else:
-                    st.error(err_ref)
+        if hd_ref is not None:
+            with hd_ref:
+                if st.button("🔄", key="drawer_refresh_btn", help="重新同步雲端紀錄", use_container_width=True):
+                    ok_ref, fresh_rows, err_ref = fetch_cloud_records(SUPABASE_URL, SUPABASE_KEY, auth_user)
+                    if ok_ref:
+                        st.session_state["cloud_history"] = fresh_rows
+                        st.rerun()
+                    else:
+                        st.error(err_ref)
 
-    with hd_close:
-        st.markdown(
-            '<button type="button" class="gw-hist-close-btn" data-gw-close-hist="1" title="收合左側紀錄欄" aria-label="收合左側紀錄欄">✕</button>',
-            unsafe_allow_html=True,
-        )
+        with hd_close:
+            st.markdown(
+                '<button type="button" class="gw-hist-close-btn" data-gw-close-hist="1" title="收合左側紀錄欄" aria-label="收合左側紀錄欄">✕</button>',
+                unsafe_allow_html=True,
+            )
 
     sub_html = (
         f"帳號 <strong>{html.escape(auth_user)}</strong> · 已同步 {len(active_history)} 筆（絕不存照片）"
