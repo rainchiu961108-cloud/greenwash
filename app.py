@@ -55,6 +55,8 @@ STREAM_CHUNK_STALL_SEC = 45.0   # 開始跳字後取消總時限，僅防單次�
 SDK_REQUEST_TIMEOUT_MS = 300000 # 底層連線放寬至 5 分鐘，確保跳字後可完整生成整份報告
 MAX_HISTORY_ITEMS = 5
 MAX_CLOUD_HISTORY_ITEMS = 30
+CLOUD_HISTORY_PAGE_SIZE = 500   # 無上限白名單帳號每次向雲端分批讀取的筆數
+CLOUD_HISTORY_MAX_PAGES = 20    # 分批讀取安全上限（最多 10,000 筆，防範無限迴圈）
 URL_CHECK_TIMEOUT_SEC = 8.0
 URL_ROBOTS_TIMEOUT_SEC = 3.0
 URL_MAX_READ_BYTES = 350 * 1024
@@ -316,6 +318,28 @@ def load_supabase_config(env_mtime: float) -> tuple[str, str]:
     return url, key
 
 
+def load_unlimited_history_users(env_mtime: float) -> frozenset[str]:
+    """即時讀取 .env 或 st.secrets 中設定的「雲端紀錄無上限」帳號白名單（不分大小寫）"""
+    if env_mtime > 0:
+        _ensure_dotenv_loaded(env_mtime)
+    raw = _read_secret_value("UNLIMITED_HISTORY_USERS")
+    if not raw:
+        return frozenset()
+    users: set[str] = set()
+    for item in re.split(r"[,，;\r\n]+", str(raw)):
+        uname = item.strip().strip("\"'[]").strip().lower()
+        if uname and "你的帳號" not in uname:
+            users.add(uname)
+    return frozenset(users)
+
+
+def is_unlimited_history_user(username: str | None, unlimited_users: frozenset[str]) -> bool:
+    """判斷指定帳號是否具備雲端紀錄無上限白名單權限"""
+    if not username or not unlimited_users:
+        return False
+    return str(username).strip().lower() in unlimited_users
+
+
 def _hash_password(password: str, salt_hex: str | None = None) -> str:
     """使用 PBKDF2-HMAC-SHA256 對使用者密碼加鹽雜湊（不存明碼）"""
     salt = bytes.fromhex(salt_hex) if salt_hex else secrets.token_bytes(16)
@@ -450,22 +474,47 @@ def login_cloud_user(sb_url: str, sb_key: str, raw_username: str, raw_password: 
 
 
 def fetch_cloud_records(
-    sb_url: str, sb_key: str, username: str, limit: int = MAX_CLOUD_HISTORY_ITEMS
+    sb_url: str, sb_key: str, username: str, limit: int | None = MAX_CLOUD_HISTORY_ITEMS
 ) -> tuple[bool, list[dict], str]:
-    """讀取指定帳號的雲端歷史檢驗紀錄（由新到舊）"""
+    """讀取指定帳號的雲端歷史檢驗紀錄（由新到舊；limit=None 時分批讀取全部）"""
     quoted = urllib.parse.quote(username, safe="")
-    ok, rows, err = _supabase_request(
-        sb_url,
-        sb_key,
-        "GET",
-        f"gw_scan_records?username=eq.{quoted}"
-        f"&select=id,record_id,scan_time,label,report,elapsed,kb_text,truncated,is_online_mode,sustain_data"
-        f"&order=created_at.desc&limit={int(limit)}",
-    )
-    if not ok:
-        return False, [], _format_supabase_err(err, "讀取雲端紀錄失敗")
+    select_cols = "id,record_id,scan_time,label,report,elapsed,kb_text,truncated,is_online_mode,sustain_data"
+    all_rows: list[dict] = []
+
+    if limit is not None:
+        ok, rows, err = _supabase_request(
+            sb_url,
+            sb_key,
+            "GET",
+            f"gw_scan_records?username=eq.{quoted}"
+            f"&select={select_cols}"
+            f"&order=created_at.desc,id.desc&limit={int(limit)}",
+        )
+        if not ok:
+            return False, [], _format_supabase_err(err, "讀取雲端紀錄失敗")
+        if isinstance(rows, list):
+            all_rows = rows
+    else:
+        page_size = CLOUD_HISTORY_PAGE_SIZE
+        for page_idx in range(CLOUD_HISTORY_MAX_PAGES):
+            offset = page_idx * page_size
+            ok, rows, err = _supabase_request(
+                sb_url,
+                sb_key,
+                "GET",
+                f"gw_scan_records?username=eq.{quoted}"
+                f"&select={select_cols}"
+                f"&order=created_at.desc,id.desc&limit={page_size}&offset={offset}",
+            )
+            if not ok:
+                return False, [], _format_supabase_err(err, "讀取雲端紀錄失敗")
+            batch = rows if isinstance(rows, list) else []
+            all_rows.extend(batch)
+            if len(batch) < page_size:
+                break
+
     records: list[dict] = []
-    for row in rows if isinstance(rows, list) else []:
+    for row in all_rows:
         records.append(
             {
                 "id": int(row.get("record_id") or row.get("id") or 0),
@@ -3339,6 +3388,7 @@ env_mtime = os.path.getmtime(env_path) if os.path.exists(env_path) else 0.0
 API_KEYS = load_api_keys(env_mtime)
 SUPABASE_URL, SUPABASE_KEY = load_supabase_config(env_mtime)
 HAS_SUPABASE = bool(SUPABASE_URL and SUPABASE_KEY)
+UNLIMITED_HISTORY_USERS = load_unlimited_history_users(env_mtime)
 api_keys_sig = hashlib.sha256(",".join(API_KEYS).encode("utf-8")).hexdigest()[:16] if API_KEYS else ""
 if st.session_state.get("_api_keys_sig") != api_keys_sig:
     st.session_state["_api_keys_sig"] = api_keys_sig
@@ -5769,6 +5819,7 @@ def _cb_select_report(rec: dict) -> None:
 
 auth_user: str | None = st.session_state.get("auth_user")
 cloud_history: list[dict] = st.session_state.get("cloud_history", [])
+is_unlimited_user = is_unlimited_history_user(auth_user, UNLIMITED_HISTORY_USERS)
 active_history = cloud_history if auth_user else scan_history
 
 if st.session_state.get("auth_feedback"):
@@ -5826,8 +5877,12 @@ with nav_acc:
                 unsafe_allow_html=True,
             )
         elif auth_user:
-            st.markdown(f"目前登入：**`{auth_user}`**")
-            st.caption(f"☁️ 已同步 **{len(cloud_history)}** 筆紀錄（最多顯示最新 {MAX_CLOUD_HISTORY_ITEMS} 筆），關掉網頁或在手機／電腦登入同一組代號皆可讀取。")
+            if is_unlimited_user:
+                st.markdown(f"目前登入：**`{auth_user}`** · `✨ 無上限權限`")
+                st.caption(f"☁️ 已同步 **{len(cloud_history)}** 筆紀錄（無筆數上限），關掉網頁或在手機／電腦登入同一組代號皆可讀取。")
+            else:
+                st.markdown(f"目前登入：**`{auth_user}`**")
+                st.caption(f"☁️ 已同步 **{len(cloud_history)}** 筆紀錄（最多顯示最新 {MAX_CLOUD_HISTORY_ITEMS} 筆），關掉網頁或在手機／電腦登入同一組代號皆可讀取。")
             st.markdown(
                 f'<button type="button" class="gw-pop-hist-btn" data-gw-open-hist="1">🕘 紀錄 ({len(cloud_history)})</button>',
                 unsafe_allow_html=True,
@@ -5866,7 +5921,8 @@ with nav_acc:
                     )
                 if ok_auth:
                     _sync_guest_records_to_cloud(SUPABASE_URL, SUPABASE_KEY, norm_user, scan_history)
-                    ok_fetch, cloud_rows, _ = fetch_cloud_records(SUPABASE_URL, SUPABASE_KEY, norm_user)
+                    fetch_limit = None if is_unlimited_history_user(norm_user, UNLIMITED_HISTORY_USERS) else MAX_CLOUD_HISTORY_ITEMS
+                    ok_fetch, cloud_rows, _ = fetch_cloud_records(SUPABASE_URL, SUPABASE_KEY, norm_user, limit=fetch_limit)
                     st.session_state["auth_user"] = norm_user
                     st.session_state["cloud_history"] = cloud_rows if ok_fetch else list(scan_history)
                     scan_history.clear()
@@ -6042,7 +6098,8 @@ with st.container(border=True, key="gw_left_hist_drawer"):
         if hd_ref is not None:
             with hd_ref:
                 if st.button("🔄", key="drawer_refresh_btn", help="重新同步雲端紀錄", use_container_width=True):
-                    ok_ref, fresh_rows, err_ref = fetch_cloud_records(SUPABASE_URL, SUPABASE_KEY, auth_user)
+                    fetch_limit = None if is_unlimited_user else MAX_CLOUD_HISTORY_ITEMS
+                    ok_ref, fresh_rows, err_ref = fetch_cloud_records(SUPABASE_URL, SUPABASE_KEY, auth_user, limit=fetch_limit)
                     if ok_ref:
                         st.session_state["cloud_history"] = fresh_rows
                         st.rerun()
@@ -6056,7 +6113,11 @@ with st.container(border=True, key="gw_left_hist_drawer"):
             )
 
     sub_html = (
-        f"帳號 <strong>{html.escape(auth_user)}</strong> · 已同步 {len(active_history)} 筆（絕不存照片）"
+        (
+            f"帳號 <strong>{html.escape(auth_user)}</strong> · 已同步 {len(active_history)} 筆（無上限・絕不存照片）"
+            if is_unlimited_user
+            else f"帳號 <strong>{html.escape(auth_user)}</strong> · 已同步 {len(active_history)} 筆（絕不存照片）"
+        )
         if auth_user
         else f"訪客暫存 · 最多 {MAX_HISTORY_ITEMS} 筆（登入可永久同步）"
     )
@@ -6158,7 +6219,8 @@ with stage_container:
                         if row_id is not None:
                             result["cloud_db_id"] = row_id
                         cloud_history.insert(0, result)
-                        del cloud_history[MAX_CLOUD_HISTORY_ITEMS:]
+                        if not is_unlimited_user:
+                            del cloud_history[MAX_CLOUD_HISTORY_ITEMS:]
                     else:
                         scan_history.insert(0, result)
                         del scan_history[MAX_HISTORY_ITEMS:]
