@@ -38,8 +38,9 @@ def _now_tw_str(fmt: str = "%H:%M:%S") -> str:
 
 
 MODELS_TO_TRY = ("gemini-3.8-flash", "gemini-3.5-flash")
-THINKING_BUDGET = -1  # -1 表示自動思考模式（由模型依圖文複雜度動態決定）
-MAX_OUTPUT_TOKENS = 8192  # 預留自動思考與完整白話報告空間，避免最後一區被思考耗盡截斷
+THINKING_BUDGET = -1  # -1 表示自動思考模式（圖片／一般模式由模型依圖文複雜度動態決定）
+URL_THINKING_BUDGET = 1536  # 網頁連結模式專屬思考上限：維持思考品質，避免冗長網頁拖慢至 90 秒以上
+MAX_OUTPUT_TOKENS = 32768  # 拉高單次輸出總上限（含思考與正文），徹底防止長報告末尾截斷
 KB_FOLDER = os.path.join(BASE_DIR, "kb_docs")
 KB_CHUNK_SIZE = 350
 KB_PER_FILE_LIMIT = 1800  # 3 份合計約 5,400 字，降低免費版伺服器輸入負載與拒絕機率
@@ -1067,6 +1068,7 @@ _NEG_OR_HYPO_CERT_TOKENS = (
     "無認證", "無第三方", "無任何", "無國際", "無有機", "未檢出", "未見",
     "未標示", "未附", "未達", "缺乏", "缺少", "沒有", "僅有", "自繪", "自創", "非國際",
     "建議", "推薦", "替代", "若能", "改選", "優先選擇", "未來",
+    "如無", "無出示", "未出示", "未提供", "無佐證", "未獲", "不具", "並非", "例如", "諸如",
 )
 
 
@@ -1195,7 +1197,7 @@ def extract_kpi_summary(report_text: str, sections: dict[int, str]) -> dict[str,
 
     # 2. 混紡回收分級（優先辨識暫不評級與實務最終判定，避免假設句誤給滿星）
     sec3 = sections.get(3, report_text)
-    if any(tok in sec3[:260] for tok in ("暫不評級", "待補成分", "無法判定回收分級")):
+    if any(tok in sec3 for tok in ("暫不評級", "待補成分", "無法判定回收分級", "待確認確切成分百分比")):
         recycling = ("❓ 暫不評級", "畫面未顯示纖維成分百分比，待補充成分後判定", "risk-neutral")
     else:
         m_tier = _TIER_PRACTICAL_RE.search(sec3) or _TIER_EXPLICIT_RE.search(sec3) or _TIER_ANY_RE.search(sec3)
@@ -1367,10 +1369,10 @@ def parse_sustain_data(
     missing_comp_in_sec1 = any(
         line_miss and any(k in line_miss for k in ("成分", "纖維"))
         for line_miss in (
-            ln for ln in sec1.splitlines() if "未拍到" in ln or "未見" in ln
+            ln for ln in sec1.splitlines() if any(mk in ln for mk in ("未拍到", "未見", "未顯示"))
         )
     ) or any(
-        tok in sec1 for tok in ("未見纖維成分", "成分未完整入鏡", "成分百分比未揭露", "未見成分標")
+        tok in sec1 for tok in ("未見纖維成分", "未顯示纖維成分", "成分未完整入鏡", "成分百分比未揭露", "未見成分標")
     )
 
     if "暫不評級" in risk_title or "⚪" in (report_text or "")[:260]:
@@ -3207,11 +3209,12 @@ def run_ai_analysis(
     if has_claim_text:
         user_contents.append(f"【品牌宣傳文字】：\n{claim_text.strip()}")
 
+    active_thinking_budget = URL_THINKING_BUDGET if has_source_url else THINKING_BUDGET
     config_kwargs = {
         "system_instruction": system_prompt,
         "temperature": 0.2,
         "max_output_tokens": MAX_OUTPUT_TOKENS,
-        "thinking_config": types.ThinkingConfig(thinking_budget=THINKING_BUDGET),
+        "thinking_config": types.ThinkingConfig(thinking_budget=active_thinking_budget),
     }
     if has_source_url and hasattr(types, "UrlContext"):
         config_kwargs["tools"] = [types.Tool(url_context=types.UrlContext())]
