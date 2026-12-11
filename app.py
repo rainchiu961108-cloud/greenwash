@@ -3749,9 +3749,258 @@ def build_about_overlay_html() -> str:
     )
 
 
-# --- 建築質感磨砂玻璃 ＋ 游標聚光邊框 ＋ 真實游標追蹤水波紋 ＋ 零延遲純前端專題層 ---
+# 20 題「反直覺服飾永續與漂綠迷思」題庫（4 大分類各 5 題；每題第 0 項為正解，前端渲染時會亂數洗牌選項）
+QUIZ_QUESTION_BANK: tuple[dict, ...] = (
+    # --- 分類一：🕵️ 漂綠話術（5 題） ---
+    {
+        "id": 1,
+        "cat": "🕵️ 漂綠話術",
+        "q": "逛街看到衣服吊牌印著大大的「FSC 森林永續認證」，代表這件衣服的布料本身很環保嗎？",
+        "opts": [
+            "不一定！多數情況 FSC 只驗證「那張紙吊牌」，跟衣服材質無關",
+            "是的，代表整件衣服採用可持續栽種的植物纖維",
+            "代表這件衣服一定通過無毒染料與有機棉認證",
+        ],
+        "ans": 0,
+        "exp": "這是超常見的「無關緊要」漂綠陷阱！FSC 管的是紙張與木漿來源，除非衣服本身是木漿人造絲且標明原料認證，否則吊牌上的 FSC 通常只證明「吊牌那張紙」環保而已。",
+    },
+    {
+        "id": 2,
+        "cat": "🕵️ 漂綠話術",
+        "q": "商品標榜「100% Recycled（100% 再生）」，成分為 60% 再生棉＋40% 再生聚酯，代表穿舊後可以整件再回收（Recyclable）嗎？",
+        "opts": [
+            "不行！再生原料不等於穿舊後可再回收，異質混紡依然極難回收",
+            "可以，只要原料寫 100% 再生，舊衣就能無限循環再造",
+            "可以，因為再生棉跟再生聚酯熔點相同可一起溶解",
+        ],
+        "ans": 0,
+        "exp": "「Recycled（由再生料做成）」不等於「Recyclable（淘汰後可再回收）」！棉與聚酯纖維一旦混紡，目前商業規模極難低成本分離，汰換後仍屬第三級回收死角。",
+    },
+    {
+        "id": 3,
+        "cat": "🕵️ 漂綠話術",
+        "q": "網拍賣場自稱「本款為 100% 友善地球環保布料」，旁邊只放了一個品牌自己畫的綠色小樹葉圖示，卻沒有任何編號或機構名稱。這觸犯了什麼問題？",
+        "opts": [
+            "觸犯漂綠「假標籤」與「模糊不清／無證據」",
+            "只要看起來像環保標章就有公信力，不算漂綠",
+            "只要價格便宜，這只是正常行銷創意不必查核",
+        ],
+        "ans": 0,
+        "exp": "沒有第三方稽核機構與許可字號的自創綠葉圖示，加上空泛的「友善地球」，正是歐盟與美國防漂綠法規重點取締的「假標籤」與「模糊用語」。",
+    },
+    {
+        "id": 4,
+        "cat": "🕵️ 漂綠話術",
+        "q": "品牌文案寫「使用 GRS 認證大廠再生紗線」，是否等於「整件成衣」都已取得 GRS 認證？",
+        "opts": [
+            "不等於！原料有認證不代表成衣端也有取證，須查核成衣許可字號",
+            "等於，只要紗線有認證，整件成衣就自動視同完整認證",
+            "只要有提到 GRS 四個字就保證整廠無毒又公平貿易",
+        ],
+        "ans": 0,
+        "exp": "紡織供應鏈常見「原料有證、成衣未認證」的落差：上游紗線雖然環保，但成衣若經過未受監督的染整或混入未認證輔料，就不能宣稱整件成品獲得完整認證。",
+    },
+    {
+        "id": 5,
+        "cat": "🕵️ 漂綠話術",
+        "q": "某件純聚酯纖維（Polyester）外套只大字主打「製程省水 30%」，卻隻字不提它是石油提煉與洗滌微塑膠問題，這屬於漂綠七宗罪哪一宗？",
+        "opts": [
+            "「隱藏權衡」——只挑單一優點宣傳，掩蓋更嚴重的環境代價",
+            "「兩害相權」——在兩個不環保的選項中選比較好的一個",
+            "「完全造假」——代表這件外套其實是用純棉做的",
+        ],
+        "ans": 0,
+        "exp": "單挑一個「省水」亮點大書特書，卻刻意遮掩石化原料碳排、微塑膠污染與千年難分解等核心問題，就是標準的「隱藏權衡（Hidden Trade-off）」。",
+    },
+    # --- 分類二：♻️ 回收迷思（5 題） ---
+    {
+        "id": 6,
+        "cat": "♻️ 回收迷思",
+        "q": "這件牛仔褲或彈性 T 恤寫著「95% 純棉＋5% 彈性纖維（Spandex）」，棉佔了九成五，穿破後是不是很容易回收再製新衣？",
+        "opts": [
+            "錯！只要混入微量彈性纖維，整件就會掉入「第三級回收死角」",
+            "對，95% 以上就能直接丟進純棉閉環回收槽",
+            "對，彈性纖維加熱就會自動蒸發不影響純棉回收",
+        ],
+        "ans": 0,
+        "exp": "彈性纖維（Spandex／Elastane）就像回收廠的「一粒老鼠屎」：哪怕只有 2%～5%，在機械或化學再生過程中都很難分離，會嚴重破壞再生纖維品質。",
+    },
+    {
+        "id": 7,
+        "cat": "♻️ 回收迷思",
+        "q": "把廢棄寶特瓶做成「再生聚酯（rPET）」排汗衣，穿舊了再拿去做新衣服，真的是完美的「無限閉環循環」嗎？",
+        "opts": [
+            "不是！這多半是「瓶到衣」的降級回收，衣服穿舊後極難再變回瓶子或新衣",
+            "是的，寶特瓶變衣服後可以一直無限融化抽絲不降級",
+            "是的，而且 rPET 衣服在洗衣機裡不會產生微塑膠",
+        ],
+        "ans": 0,
+        "exp": "寶特瓶本來很容易「瓶到瓶」閉環回收；一旦抽絲做成衣服（特別是再經過染色與混紡），纖維強度下降且難分選，往往變成終點站，且洗滌依然會釋放微塑膠。",
+    },
+    {
+        "id": 8,
+        "cat": "♻️ 回收迷思",
+        "q": "冬天的毛衣水洗標寫著「100% Acrylic（壓克力／聚丙烯腈纖維）」，既然是 100% 單一合成材質，應該跟 100% 聚酯一樣好做閉環回收吧？",
+        "opts": [
+            "錯！壓克力纖維加熱會在熔融前先分解碳化，實務屬第三級回收死角",
+            "對，只要是 100% 單一化纖都能高溫熔融重新抽絲",
+            "對，壓克力纖維其實是天然羊毛的一種，可以自然堆肥",
+        ],
+        "ans": 0,
+        "exp": "100% 單一材質也有例外！壓克力纖維缺乏商業化的「衣到衣」閉環再生技術，加熱時容易直接分解變黑碳化而非變成可重抽的乾淨熔體，實務上幾乎無法回收。",
+    },
+    {
+        "id": 9,
+        "cat": "♻️ 回收迷思",
+        "q": "標籤寫著「100% Viscose（嫘縈／木漿人造絲）」，既然原料是樹木植物做的，就代表製程一定零污染又友善森林嗎？",
+        "opts": [
+            "不一定！傳統嫘縈製程可能使用有毒二硫化碳溶劑，且有毀林風險",
+            "是的，只要從植物木漿提煉就完全不用化學藥劑",
+            "是的，所有木漿人造絲都自動擁有森林永續認證",
+        ],
+        "ans": 0,
+        "exp": "天然來源不等於環保製程！傳統黏膠嫘縈（Viscose）常消耗大量化學溶劑（如二硫化碳 CS₂）並可能砍伐瀕危原始林；若要挑選木漿纖維，建議優先看 FSC 認證或採用閉環溶劑製程的萊賽爾（Lyocell）。",
+    },
+    {
+        "id": 10,
+        "cat": "♻️ 回收迷思",
+        "q": "一件女性胸罩的水洗標主布寫著「100% 聚酯纖維」，為什麼系統還是把它判定為「實務第三級不可回收」？",
+        "opts": [
+            "因含鋼圈、泡棉罩杯、背鉤與彈性肩帶等不可拆異質結構，且受衛生規範限制",
+            "因為聚酯纖維本身完全沒有任何回收技術存在",
+            "因為台灣法律規定胸罩必須強制燃燒銷毀",
+        ],
+        "ans": 0,
+        "exp": "看回收不能只看主布百分比！內著通常縫死鋼圈、海綿、塑膠調節環與彈性帶，拆解成本極高，加上台灣衛生規範對貼身舊衣回收限制多，實務上屬於不可回收結構。",
+    },
+    # --- 分類三：🏷️ 認證辨真（5 題） ---
+    {
+        "id": 11,
+        "cat": "🏷️ 認證辨真",
+        "q": "在夜市或平價網拍買了一件「100% 純棉 T 恤」，整件衣服找不到任何 GOTS 或 OEKO-TEX 國際認證標章，代表這家品牌在漂綠嗎？",
+        "opts": [
+            "不是！沒有國際認證不等於漂綠，只要沒誇大環保宣傳就不構成漂綠",
+            "是的，沒申請第三方認證的衣服全部都屬於高風險漂綠",
+            "是的，依法所有純棉衣服都必須附上 GOTS 證書才能販售",
+        ],
+        "ans": 0,
+        "exp": "國際認證申請成本高昂，市面上多數日常衣物本就沒有標章。認證屬於「信任加分項」，只要品牌誠實揭露成分與產地、沒有亂打環保人設，就不算漂綠！",
+    },
+    {
+        "id": 12,
+        "cat": "🏷️ 認證辨真",
+        "q": "衣服掛著「OEKO-TEX® STANDARD 100」標章，它主要在保證這件衣服是有機栽培、而且淘汰後保證可以回收嗎？",
+        "opts": [
+            "不是！它主要檢測成品（含線頭鈕扣）無逾千種有害化學物質，主打無毒安全",
+            "是的，有這張標章就代表 100% 使用有機天然纖維",
+            "是的，它保證這件衣服在海底 30 天內可以完全生物分解",
+        ],
+        "ans": 0,
+        "exp": "很多消費者會把安全標章跟有機標章搞混！OEKO-TEX® STANDARD 100 檢驗的是甲醛、重金屬、禁用偶氮染料等有害殘留物（連車縫線與鈕扣都測），就算 100% 聚酯纖維也能通過，重點在「穿得安心無毒」。",
+    },
+    {
+        "id": 13,
+        "cat": "🏷️ 認證辨真",
+        "q": "想在最終販售的成衣吊牌上印製「GRS 全球回收標準」消費端標誌，衣服裡的再生原料比例至少要達到多少？",
+        "opts": [
+            "至少 50% 以上（含 20% 以上可取證追蹤，但印上成品標誌須達 50%）",
+            "只要混入 5% 再生材料就能在吊牌印上 GRS 大標誌",
+            "必須剛好 100% 全再生才能申請 GRS 認證",
+        ],
+        "ans": 0,
+        "exp": "GRS 有「雙門檻」設計：含 20% 以上再生原料即可申請供應鏈認證與交易憑證，但要印在消費者看得到的成衣終端吊牌與標誌上，再生比例就必須達到 50% 以上！",
+    },
+    {
+        "id": 14,
+        "cat": "🏷️ 認證辨真",
+        "q": "如果水洗標只印了一個「GOTS 綠色衣服 Logo」，卻沒寫驗證機構（如 ETKO）和許可編號（Licence No.），這樣算完整的防偽標示嗎？",
+        "opts": [
+            "不算完整！正規 GOTS 標示須含 Logo、等級、驗證機構與許可編號四要素",
+            "算完整，只要有綠色衣服圖案就代表通過最高有機標準",
+            "沒寫編號反而代表廠商更低調環保，可信度更高",
+        ],
+        "ans": 0,
+        "exp": "真正的 GOTS 標籤就像有機身分證：除了 Logo 與等級（Organic ≥95% 或 Made with 70–94%），還必須標出授權第三方稽核機構與可上網查詢的許可編號。",
+    },
+    {
+        "id": 15,
+        "cat": "🏷️ 認證辨真",
+        "q": "台灣成衣水洗標下方常見一個「圓圈裡面一橫加上 M 開頭字號（BSMI 標章）」，這代表它已經通過國際環保永續認證嗎？",
+        "opts": [
+            "不是！那是台灣經濟部標檢局的法定安全檢驗標識，不屬於永續環保認證",
+            "是的，那是聯合國授權台灣核發的最高等級永續標章",
+            "是的，代表這件衣服採用 100% 台灣回收寶特瓶製造",
+        ],
+        "ans": 0,
+        "exp": "BSMI 標識（搭配 CNS 15290 等檢驗）是確保紡織品游離甲醛、禁用偶氮染料等不超標的「台灣法定基本安全把關」，能放心買賣與穿著，但跟是否環保、有機或可回收無關。",
+    },
+    # --- 分類四：🧺 洗護循環（5 題） ---
+    {
+        "id": 16,
+        "cat": "🧺 洗護循環",
+        "q": "穿到破洞、發霉或汰換下來的舊內衣褲與襪子，隨手丟進台灣街頭的「舊衣回收箱」就是最環保的處理方式嗎？",
+        "opts": [
+            "錯！依環境部指引，舊衣回收箱只收「清潔無破損堪穿外衣」，破衣與內衣褲應作一般垃圾",
+            "對，只要是布做的全部丟舊衣回收箱都能自動變成新衣服",
+            "對，連沾到油漆和發霉的衣服都能丟進去重新消毒販售",
+        ],
+        "ans": 0,
+        "exp": "環境部《民眾回收舊衣指引》明確提醒：街頭合法舊衣回收箱主要供二手堪穿外衣褲流通（破損、髒污或貼身內衣褲／襪子投入反而會污染整箱乾淨衣物，最後整批變垃圾）。",
+    },
+    {
+        "id": 17,
+        "cat": "🧺 洗護循環",
+        "q": "洗純棉毛巾或運動機能排汗衣時，每次都加滿「衣物柔軟精」，對衣服的壽命跟機能是加分還是扣分？",
+        "opts": [
+            "往往扣分！柔軟精會在纖維表面形成蠟質薄膜，堵塞排汗孔洞並降低純棉吸水性",
+            "大加分，柔軟精能把斷裂的纖維重新黏合延長壽命",
+            "只會讓衣服更透氣、更排汗且完全不殘留",
+        ],
+        "ans": 0,
+        "exp": "柔軟精的原理是在纖維表面塗上一層潤滑薄膜，雖然摸起來滑順，卻會堵住機能布的毛細排汗孔洞（還容易鎖住汗臭），也會讓純棉越洗越不吸水，少用反而更省錢又延長衣物機能！",
+    },
+    {
+        "id": 18,
+        "cat": "🧺 洗護循環",
+        "q": "彈性運動褲或緊身衣（含聚酯＋彈性纖維 Spandex）洗完直接丟「高溫烘衣機」，哪一種纖維最容易先受熱老化、害整件鬆垮報銷？",
+        "opts": [
+            "彈性纖維（Spandex）！它極不耐高溫，約 200°C 即熱裂解、高溫烘乾極易失去彈性",
+            "聚酯纖維比彈性纖維更怕熱，碰到溫水就會立刻融化",
+            "兩者都耐高溫，高溫烘乾能讓彈性纖維變得更緊實耐穿",
+        ],
+        "ans": 0,
+        "exp": "聚酯纖維本身耐熱，但裡面的彈性纖維（Spandex／Elastane）非常怕高溫！頻繁高溫烘乾會加速彈性絲斷裂、布料起泡鬆弛，改採冷水輕柔洗＋陰涼風乾才能穿得久。",
+    },
+    {
+        "id": 19,
+        "cat": "🧺 洗護循環",
+        "q": "只論「原料生產與製程階段的耗水量」，100% 傳統慣行純棉 T 恤跟 100% 聚酯纖維排汗衫，哪一個通常耗水更多？",
+        "opts": [
+            "傳統慣行純棉通常耗水更高，但純棉勝在零微塑膠與自然可分解，兩者各有權衡",
+            "聚酯纖維在工廠抽絲時需要的水比種整片棉花田多十倍",
+            "兩種材質生產都完全不需要用到任何水資源",
+        ],
+        "ans": 0,
+        "exp": "永續從來不是非黑即白：傳統棉花在田間灌溉階段耗水量極高，但天然純棉不掉微塑膠、單一純質也好回收；化纖雖然製程相對省水，卻有石化來源與洗滌微塑膠污染代價。",
+    },
+    {
+        "id": 20,
+        "cat": "🧺 洗護循環",
+        "q": "根據英國廢棄物與資源行動計畫（WRAP）研究，只要把現有衣服的使用壽命多延長「9 個月」，大約能幫這件衣服削減多少環境足跡（碳排、水資源與廢棄物）？",
+        "opts": [
+            "可顯著削減約 20%～30% 的碳、水與廢棄物足跡",
+            "只能減少不到 0.5%，不如立刻買一件新的環保衣",
+            "延長穿著壽命反而會增加 50% 的總碳排",
+        ],
+        "ans": 0,
+        "exp": "WRAP《Valuing Our Clothes》研究指出：衣服製造階段耗費最多資源，只要多珍惜穿 9 個月（降低買新衣頻率），就能大幅削減約 20%～30% 的綜合碳排、水與廢棄物足跡。最永續的衣服，就是衣櫃裡正在穿的那一件！",
+    },
+)
+
+
+# --- 建築質感磨砂玻璃 ＋ 游標聚光邊框 ＋ 真實游標追蹤水波紋 ＋ 零延遲純前端專題層 ＋ 隨機互動問答 ---
 # 防止瀏覽器自動翻譯改寫文字節點導致 React removeChild 崩潰，並將互動引擎直接注入主視窗常駐環境，避免 Streamlit 重繪銷毀 iframe 導致動畫失效
-_GW_FX_VERSION = 18
+_GW_FX_VERSION = 19
 _PARENT_FX_HTML_TEMPLATE = """
     <script>
     (function() {
@@ -3759,6 +4008,7 @@ _PARENT_FX_HTML_TEMPLATE = """
             var doc = window.parent.document;
             var win = window.parent;
             var ABOUT_HTML = __ABOUT_HTML_JSON__;
+            var QUIZ_BANK = __QUIZ_BANK_JSON__;
             var root = doc.documentElement;
             root.lang = "zh-TW";
             root.setAttribute("translate", "no");
@@ -3790,7 +4040,7 @@ _PARENT_FX_HTML_TEMPLATE = """
                 oldScript.parentNode.removeChild(oldScript);
             }
 
-            function gwParentFxBoot(aboutHtml) {
+            function gwParentFxBoot(aboutHtml, quizBank) {
                 "use strict";
                 var win = window;
                 var doc = document;
@@ -4464,6 +4714,7 @@ _PARENT_FX_HTML_TEMPLATE = """
 
                 var openAbout = function() {
                     if (!overlay || !doc.body) return;
+                    if (doc.body.classList.contains("gw-quiz-open")) closeQuiz();
                     if (!aboutMounted) {
                         overlay.innerHTML = aboutHtml || "";
                         aboutMounted = true;
@@ -4485,6 +4736,229 @@ _PARENT_FX_HTML_TEMPLATE = """
                     if (overlay) overlay.setAttribute("aria-hidden", "true");
                 };
 
+                // 零延遲純前端「漂綠挑戰」20 題隨機抽 5 題互動問答（完全不記錄任何成績或歷史）
+                var oldQuizOverlay = doc.getElementById("gw-quiz-overlay");
+                if (oldQuizOverlay && oldQuizOverlay.parentNode) {
+                    oldQuizOverlay.parentNode.removeChild(oldQuizOverlay);
+                }
+                if (doc.body) {
+                    doc.body.classList.remove("gw-quiz-open");
+                }
+                var quizOverlay = null;
+                if (doc.body) {
+                    quizOverlay = doc.createElement("div");
+                    quizOverlay.id = "gw-quiz-overlay";
+                    quizOverlay.className = "notranslate";
+                    quizOverlay.setAttribute("translate", "no");
+                    quizOverlay.setAttribute("aria-hidden", "true");
+                    doc.body.appendChild(quizOverlay);
+                    cleanups.push(function() {
+                        if (doc.body) doc.body.classList.remove("gw-quiz-open");
+                        if (quizOverlay && quizOverlay.parentNode) {
+                            quizOverlay.parentNode.removeChild(quizOverlay);
+                        }
+                    });
+                }
+
+                var escHtml = function(str) {
+                    return String(str == null ? "" : str)
+                        .replace(/&/g, "&amp;")
+                        .replace(/</g, "&lt;")
+                        .replace(/>/g, "&gt;")
+                        .replace(/"/g, "&quot;")
+                        .replace(/'/g, "&#39;");
+                };
+                var shuffleArr = function(arr) {
+                    var copy = arr.slice();
+                    for (var i = copy.length - 1; i > 0; i--) {
+                        var j = Math.floor(Math.random() * (i + 1));
+                        var tmp = copy[i];
+                        copy[i] = copy[j];
+                        copy[j] = tmp;
+                    }
+                    return copy;
+                };
+
+                var quizUsedIds = [];
+                var quizState = { roundItems: [], curIdx: 0, score: 0, answered: false, currentOpts: [] };
+
+                var pickQuizQuestions = function(count) {
+                    var bank = Array.isArray(quizBank) ? quizBank : [];
+                    if (!bank.length) return [];
+                    var unseen = bank.filter(function(item) {
+                        return quizUsedIds.indexOf(item.id) === -1;
+                    });
+                    if (unseen.length < count) {
+                        var picked = shuffleArr(unseen);
+                        var restPool = bank.filter(function(item) {
+                            for (var k = 0; k < picked.length; k++) {
+                                if (picked[k].id === item.id) return false;
+                            }
+                            return true;
+                        });
+                        var extra = shuffleArr(restPool).slice(0, Math.max(0, count - picked.length));
+                        var combined = picked.concat(extra);
+                        quizUsedIds = combined.map(function(item) { return item.id; });
+                        return combined;
+                    }
+                    var chosen = shuffleArr(unseen).slice(0, count);
+                    for (var i = 0; i < chosen.length; i++) {
+                        quizUsedIds.push(chosen[i].id);
+                    }
+                    return chosen;
+                };
+
+                var prepareQuestionOpts = function(item) {
+                    if (!item || !Array.isArray(item.opts)) return [];
+                    var mapped = item.opts.map(function(txt, idx) {
+                        return { text: txt, isCorrect: idx === Number(item.ans || 0) };
+                    });
+                    return shuffleArr(mapped);
+                };
+
+                var renderQuizView = function() {
+                    if (!quizOverlay) return;
+                    var total = quizState.roundItems.length;
+                    var navHtml =
+                        '<div class="qz-nav">' +
+                            '<div class="qz-nav-brand">' +
+                                '<span class="qz-nav-badge">🎯</span>' +
+                                '<div>' +
+                                    '<div class="qz-nav-title">服飾漂綠迷思快問快答</div>' +
+                                    '<div class="qz-nav-sub">隨機抽選 5 題 · 反直覺永續真相 · 即玩即散不留紀錄</div>' +
+                                '</div>' +
+                            '</div>' +
+                            '<button type="button" class="gw-nav-about-btn is-back" data-gw-close-quiz="1">← 返回首頁</button>' +
+                        '</div>';
+
+                    if (!total) {
+                        quizOverlay.innerHTML = '<div class="qz-inner">' + navHtml + '<div class="qz-card"><p>題庫暫時為空。</p></div></div>';
+                        return;
+                    }
+
+                    if (quizState.curIdx >= total) {
+                        var sc = quizState.score;
+                        var rankEmoji = "🧐";
+                        var rankTitle = "迷思見習偵探";
+                        var rankDesc = "快時尚的話術真的很狡猾！多玩一輪就能一眼看穿標籤陷阱。";
+                        if (sc >= 5) {
+                            rankEmoji = "🏅";
+                            rankTitle = "頂級漂綠神探";
+                            rankDesc = "滿分通關！無論是 FSC 吊牌陷阱還是混紡死角都騙不到你。";
+                        } else if (sc >= 3) {
+                            rankEmoji = "🌿";
+                            rankTitle = "清醒永續消費者";
+                            rankDesc = "判斷力很敏銳，已經超越多數容易被綠葉包裝誤導的買家了！";
+                        }
+                        quizOverlay.innerHTML =
+                            '<div class="qz-inner">' +
+                                navHtml +
+                                '<div class="qz-card qz-result">' +
+                                    '<div class="qz-res-emoji">' + rankEmoji + '</div>' +
+                                    '<div class="qz-res-kicker">本輪隨機 5 題挑戰完成</div>' +
+                                    '<div class="qz-res-score">' + sc + ' <span>/ ' + total + ' 題答對</span></div>' +
+                                    '<div class="qz-res-rank">' + escHtml(rankTitle) + '</div>' +
+                                    '<p class="qz-res-desc">' + escHtml(rankDesc) + '</p>' +
+                                    '<div class="qz-res-actions">' +
+                                        '<button type="button" class="qz-btn-primary" data-gw-quiz-restart="1">🔄 換一組新題目再挑戰</button>' +
+                                        '<button type="button" class="qz-btn-secondary" data-gw-close-quiz="1">← 回到檢驗工作台</button>' +
+                                    '</div>' +
+                                '</div>' +
+                            '</div>';
+                        return;
+                    }
+
+                    var item = quizState.roundItems[quizState.curIdx];
+                    var pct = Math.round(((quizState.curIdx + (quizState.answered ? 1 : 0)) / total) * 100);
+                    var optLetters = ["A", "B", "C", "D"];
+                    var optsHtml = "";
+                    for (var i = 0; i < quizState.currentOpts.length; i++) {
+                        var opt = quizState.currentOpts[i];
+                        var cls = "qz-opt-btn";
+                        var tag = "";
+                        if (quizState.answered) {
+                            if (opt.isCorrect) {
+                                cls += " is-correct";
+                                tag = '<span class="qz-opt-tag">正解</span>';
+                            } else if (quizState.chosenIdx === i) {
+                                cls += " is-wrong";
+                                tag = '<span class="qz-opt-tag">你選的</span>';
+                            } else {
+                                cls += " is-dim";
+                            }
+                        }
+                        optsHtml +=
+                            '<button type="button" class="' + cls + '" data-gw-quiz-opt="' + i + '"' + (quizState.answered ? " disabled" : "") + '>' +
+                                '<span class="qz-opt-key">' + (optLetters[i] || String(i + 1)) + '</span>' +
+                                '<span class="qz-opt-text">' + escHtml(opt.text) + '</span>' +
+                                tag +
+                            '</button>';
+                    }
+
+                    var feedbackHtml = "";
+                    if (quizState.answered) {
+                        var pickedOpt = quizState.currentOpts[quizState.chosenIdx];
+                        var isHit = !!(pickedOpt && pickedOpt.isCorrect);
+                        var nextLabel = (quizState.curIdx + 1 < total) ? "下一題 →" : "查看本輪結果 →";
+                        feedbackHtml =
+                            '<div class="qz-feedback ' + (isHit ? "is-hit" : "is-miss") + '">' +
+                                '<div class="qz-fb-head">' + (isHit ? "✅ 答對了！一眼看穿迷思" : "😮 差點中招！直覺與真相剛好相反") + '</div>' +
+                                '<div class="qz-fb-exp">' + escHtml(item.exp) + '</div>' +
+                                '<div class="qz-fb-actions">' +
+                                    '<button type="button" class="qz-btn-primary" data-gw-quiz-next="1">' + nextLabel + '</button>' +
+                                '</div>' +
+                            '</div>';
+                    }
+
+                    quizOverlay.innerHTML =
+                        '<div class="qz-inner">' +
+                            navHtml +
+                            '<div class="qz-card">' +
+                                '<div class="qz-head">' +
+                                    '<span class="qz-cat-pill">' + escHtml(item.cat) + '</span>' +
+                                    '<div class="qz-head-right">' +
+                                        '<span class="qz-progress-txt">第 ' + (quizState.curIdx + 1) + ' / ' + total + ' 題</span>' +
+                                        (!quizState.answered ? '<button type="button" class="qz-swap-btn" data-gw-quiz-swap="1" title="現場隨機抽換一題">🔀 換一題</button>' : '') +
+                                    '</div>' +
+                                '</div>' +
+                                '<div class="qz-bar-track"><div class="qz-bar-fill" style="width:' + pct + '%"></div></div>' +
+                                '<h2 class="qz-question">' + escHtml(item.q) + '</h2>' +
+                                '<div class="qz-opts">' + optsHtml + '</div>' +
+                                feedbackHtml +
+                            '</div>' +
+                        '</div>';
+                };
+
+                var startNewQuizRound = function() {
+                    var picked = pickQuizQuestions(5);
+                    quizState = {
+                        roundItems: picked,
+                        curIdx: 0,
+                        score: 0,
+                        answered: false,
+                        chosenIdx: -1,
+                        currentOpts: picked.length ? prepareQuestionOpts(picked[0]) : [],
+                    };
+                    renderQuizView();
+                };
+
+                var closeQuiz = function() {
+                    if (!doc.body) return;
+                    doc.body.classList.remove("gw-quiz-open");
+                    if (quizOverlay) quizOverlay.setAttribute("aria-hidden", "true");
+                };
+
+                var openQuiz = function() {
+                    if (!quizOverlay || !doc.body) return;
+                    closeAnyPopover();
+                    if (doc.body.classList.contains("gw-about-open")) closeAbout();
+                    if (doc.body.classList.contains("gw-hist-open")) closeHistory();
+                    startNewQuizRound();
+                    quizOverlay.scrollTop = 0;
+                    doc.body.classList.add("gw-quiz-open");
+                    quizOverlay.setAttribute("aria-hidden", "false");
+                };
+
                 on(doc, "click", function(e) {
                     var t = e.target && e.target.closest ? e.target : null;
                     if (!t) return;
@@ -4498,6 +4972,79 @@ _PARENT_FX_HTML_TEMPLATE = """
                     if (closeBtn) {
                         e.preventDefault();
                         closeAbout();
+                        return;
+                    }
+                    var openQuizBtn = t.closest("[data-gw-open-quiz]");
+                    if (openQuizBtn) {
+                        e.preventDefault();
+                        openQuiz();
+                        return;
+                    }
+                    var closeQuizBtn = t.closest("[data-gw-close-quiz]");
+                    if (closeQuizBtn) {
+                        e.preventDefault();
+                        closeQuiz();
+                        return;
+                    }
+                    var quizOptBtn = t.closest("[data-gw-quiz-opt]");
+                    if (quizOptBtn) {
+                        e.preventDefault();
+                        if (!quizState.answered) {
+                            var optIdx = Number(quizOptBtn.getAttribute("data-gw-quiz-opt"));
+                            if (!isNaN(optIdx) && quizState.currentOpts[optIdx]) {
+                                quizState.answered = true;
+                                quizState.chosenIdx = optIdx;
+                                if (quizState.currentOpts[optIdx].isCorrect) {
+                                    quizState.score += 1;
+                                }
+                                renderQuizView();
+                            }
+                        }
+                        return;
+                    }
+                    var quizNextBtn = t.closest("[data-gw-quiz-next]");
+                    if (quizNextBtn) {
+                        e.preventDefault();
+                        quizState.curIdx += 1;
+                        quizState.answered = false;
+                        quizState.chosenIdx = -1;
+                        if (quizState.curIdx < quizState.roundItems.length) {
+                            quizState.currentOpts = prepareQuestionOpts(quizState.roundItems[quizState.curIdx]);
+                        }
+                        renderQuizView();
+                        if (quizOverlay) quizOverlay.scrollTop = 0;
+                        return;
+                    }
+                    var quizSwapBtn = t.closest("[data-gw-quiz-swap]");
+                    if (quizSwapBtn) {
+                        e.preventDefault();
+                        if (!quizState.answered && quizState.roundItems.length) {
+                            var curItem = quizState.roundItems[quizState.curIdx];
+                            var roundIds = quizState.roundItems.map(function(it) { return it.id; });
+                            var bank = Array.isArray(quizBank) ? quizBank : [];
+                            var candidates = bank.filter(function(it) {
+                                return roundIds.indexOf(it.id) === -1 && quizUsedIds.indexOf(it.id) === -1;
+                            });
+                            if (!candidates.length) {
+                                candidates = bank.filter(function(it) { return roundIds.indexOf(it.id) === -1; });
+                            }
+                            if (candidates.length) {
+                                var replacement = candidates[Math.floor(Math.random() * candidates.length)];
+                                quizState.roundItems[quizState.curIdx] = replacement;
+                                if (quizUsedIds.indexOf(replacement.id) === -1) quizUsedIds.push(replacement.id);
+                                if (curItem && curItem.id !== replacement.id) {
+                                    quizState.currentOpts = prepareQuestionOpts(replacement);
+                                    renderQuizView();
+                                }
+                            }
+                        }
+                        return;
+                    }
+                    var quizRestartBtn = t.closest("[data-gw-quiz-restart]");
+                    if (quizRestartBtn) {
+                        e.preventDefault();
+                        startNewQuizRound();
+                        if (quizOverlay) quizOverlay.scrollTop = 0;
                         return;
                     }
                     var openHistBtn = t.closest("[data-gw-open-hist]");
@@ -4534,7 +5081,9 @@ _PARENT_FX_HTML_TEMPLATE = """
                 });
                 on(doc, "keydown", function(e) {
                     if (e.key === "Escape") {
-                        if (doc.body && doc.body.classList.contains("gw-about-open")) {
+                        if (doc.body && doc.body.classList.contains("gw-quiz-open")) {
+                            closeQuiz();
+                        } else if (doc.body && doc.body.classList.contains("gw-about-open")) {
                             closeAbout();
                         } else if (doc.body && doc.body.classList.contains("gw-hist-open") && !doc.querySelector('[data-baseweb="popover"]')) {
                             closeHistory();
@@ -4595,7 +5144,7 @@ _PARENT_FX_HTML_TEMPLATE = """
 
             var s = doc.createElement("script");
             s.id = "gw-parent-fx-script";
-            s.textContent = "(" + gwParentFxBoot.toString() + ")(" + JSON.stringify(ABOUT_HTML) + ");";
+            s.textContent = "(" + gwParentFxBoot.toString() + ")(" + JSON.stringify(ABOUT_HTML) + "," + JSON.stringify(QUIZ_BANK) + ");";
             doc.head.appendChild(s);
         } catch (e) {}
     })();
@@ -4609,12 +5158,14 @@ _PARENT_FX_REFRESH_HTML = (
 
 @st.cache_data(show_spinner=False, max_entries=2)
 def _get_parent_fx_boot_html(fx_version: int) -> str:
-    """快取前端互動引擎啟動腳本與專題頁 JSON，並以版本號作為快取鍵避免改版殘留舊快取"""
+    """快取前端互動引擎啟動腳本、專題頁與隨機問答題庫 JSON，並以版本號作為快取鍵避免改版殘留舊快取"""
     about_html_json = json.dumps(build_about_overlay_html(), ensure_ascii=False).replace("</", "<\\/")
+    quiz_bank_json = json.dumps(QUIZ_QUESTION_BANK, ensure_ascii=False).replace("</", "<\\/")
     return (
         _PARENT_FX_HTML_TEMPLATE
         .replace("__FX_VERSION__", str(fx_version))
         .replace("__ABOUT_HTML_JSON__", about_html_json)
+        .replace("__QUIZ_BANK_JSON__", quiz_bank_json)
     )
 
 
@@ -5672,11 +6223,11 @@ body.gw-hist-open .gw-hist-drawer{
 .ab-cta-btn:hover{filter:brightness(1.08)}
 .ab-cta-btn:active{transform:scale(.98)}
 
-/* 零延遲純前端常駐專題覆蓋層（60fps GPU 開合 ＋ 不改變 #root transform 保固底部固定列） */
+/* 零延遲純前端常駐專題與隨機問答覆蓋層（60fps GPU 開合 ＋ 不改變 #root transform 保固底部固定列） */
 #root{transition:opacity .26s cubic-bezier(.22,1,.36,1)}
-body.gw-about-open{overflow:hidden!important}
-body.gw-about-open #root{opacity:0!important;pointer-events:none!important;user-select:none!important}
-#gw-about-overlay{
+body.gw-about-open,body.gw-quiz-open{overflow:hidden!important}
+body.gw-about-open #root,body.gw-quiz-open #root{opacity:0!important;pointer-events:none!important;user-select:none!important}
+#gw-about-overlay,#gw-quiz-overlay{
   position:fixed;inset:0;z-index:200;overflow-y:auto;overflow-x:hidden;
   background:transparent;
   opacity:0;visibility:hidden;pointer-events:none;
@@ -5686,7 +6237,8 @@ body.gw-about-open #root{opacity:0!important;pointer-events:none!important;user-
     transform .44s cubic-bezier(.16,1,.3,1),
     visibility 0s linear .44s;
 }
-body.gw-about-open #gw-about-overlay{
+body.gw-about-open #gw-about-overlay,
+body.gw-quiz-open #gw-quiz-overlay{
   opacity:1;visibility:visible;pointer-events:auto;
   transform:translate3d(0,0,0) scale(1);
   transition:
@@ -5694,6 +6246,126 @@ body.gw-about-open #gw-about-overlay{
     transform .44s cubic-bezier(.16,1,.3,1),
     visibility 0s linear 0s;
 }
+.qz-inner{max-width:780px;margin:0 auto;padding:2.5rem 1rem 4rem;box-sizing:border-box}
+.qz-nav{
+  display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;
+  background:rgba(92,102,114,.84);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  border:1px solid rgba(255,255,255,.24);border-radius:16px;
+  padding:.78rem 1.2rem;margin-bottom:1.15rem;
+  box-shadow:0 8px 24px rgba(34,40,48,.12),inset 0 -1px 0 rgba(255,236,194,.42);
+}
+.qz-nav-brand{display:flex;align-items:center;gap:.7rem;min-width:0}
+.qz-nav-badge{
+  width:34px;height:34px;border-radius:10px;flex-shrink:0;
+  background:rgba(255,253,249,.16);border:1px solid rgba(255,255,255,.26);
+  display:inline-flex;align-items:center;justify-content:center;font-size:1.1rem;
+}
+.qz-nav-title{font-size:1rem;font-weight:700;color:#FFFFFF;line-height:1.25}
+.qz-nav-sub{font-size:.76rem;color:rgba(255,255,255,.82);line-height:1.35;margin-top:2px}
+.qz-card{
+  background:rgba(241,238,233,.92);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border:1px solid rgba(255,255,255,.65);border-radius:20px;
+  padding:1.55rem 1.65rem;
+  box-shadow:0 18px 46px rgba(34,40,48,.14),inset 0 1px 0 rgba(255,252,244,.95);
+}
+.qz-head{display:flex;align-items:center;justify-content:space-between;gap:.65rem;flex-wrap:wrap;margin-bottom:.75rem}
+.qz-cat-pill{
+  display:inline-flex;align-items:center;padding:.28rem .78rem;border-radius:999px;
+  background:rgba(74,111,104,.13);border:1px solid rgba(74,111,104,.26);
+  color:#2D4C46;font-size:.82rem;font-weight:700;
+}
+.qz-head-right{display:inline-flex;align-items:center;gap:.55rem}
+.qz-progress-txt{font-size:.84rem;font-weight:700;color:#3E4752}
+.qz-swap-btn{
+  background:rgba(255,253,249,.78);border:1px solid rgba(42,49,56,.16);
+  border-radius:999px;padding:.22rem .68rem;font-size:.78rem;font-weight:600;
+  color:#222830;cursor:pointer;transition:background .16s ease,border-color .16s ease;
+}
+.qz-swap-btn:hover{background:#FFFFFF;border-color:rgba(42,49,56,.32)}
+.qz-bar-track{
+  width:100%;height:7px;border-radius:999px;background:rgba(42,49,56,.10);
+  overflow:hidden;margin-bottom:1.15rem;
+}
+.qz-bar-fill{
+  height:100%;border-radius:999px;
+  background:linear-gradient(90deg,#4A6F68 0%,#C9963B 100%);
+  transition:width .28s cubic-bezier(.16,1,.3,1);
+}
+.qz-question{
+  margin:0 0 1.1rem;font-size:1.18rem;font-weight:700;color:#1F262E;line-height:1.58;
+}
+.qz-opts{display:flex;flex-direction:column;gap:.65rem}
+.qz-opt-btn{
+  width:100%;text-align:left;display:flex;align-items:center;gap:.78rem;
+  padding:.88rem 1rem;border-radius:14px;
+  background:rgba(255,253,249,.82);border:1px solid rgba(42,49,56,.14);
+  color:#1F262E;font-size:.95rem;font-weight:600;line-height:1.5;cursor:pointer;
+  box-shadow:0 2px 8px rgba(34,40,48,.05);
+  transition:transform .12s ease,background .16s ease,border-color .16s ease,opacity .16s ease;
+}
+.qz-opt-btn:hover:not(:disabled){
+  background:#FFFFFF;border-color:rgba(74,111,104,.55);transform:translateY(-1px);
+}
+.qz-opt-btn:disabled{cursor:default}
+.qz-opt-key{
+  width:28px;height:28px;border-radius:8px;flex-shrink:0;
+  background:rgba(42,49,56,.08);color:#222830;font-size:.82rem;font-weight:700;
+  display:inline-flex;align-items:center;justify-content:center;
+}
+.qz-opt-text{flex:1 1 auto}
+.qz-opt-tag{
+  flex-shrink:0;font-size:.74rem;font-weight:700;padding:.18rem .55rem;border-radius:999px;
+}
+.qz-opt-btn.is-correct{
+  background:rgba(232,244,238,.96);border-color:#2D6A4F;color:#1B4332;
+}
+.qz-opt-btn.is-correct .qz-opt-key{background:#2D6A4F;color:#FFFFFF}
+.qz-opt-btn.is-correct .qz-opt-tag{background:rgba(45,106,79,.16);color:#1B4332}
+.qz-opt-btn.is-wrong{
+  background:rgba(253,237,232,.96);border-color:#C0563B;color:#7F2915;
+}
+.qz-opt-btn.is-wrong .qz-opt-key{background:#C0563B;color:#FFFFFF}
+.qz-opt-btn.is-wrong .qz-opt-tag{background:rgba(192,86,59,.16);color:#7F2915}
+.qz-opt-btn.is-dim{opacity:.58}
+.qz-feedback{
+  margin-top:1.05rem;padding:1rem 1.12rem;border-radius:14px;
+  border:1px solid rgba(42,49,56,.12);
+}
+.qz-feedback.is-hit{background:rgba(232,244,238,.86);border-color:rgba(45,106,79,.32)}
+.qz-feedback.is-miss{background:rgba(254,244,235,.92);border-color:rgba(201,119,59,.35)}
+.qz-fb-head{font-size:.98rem;font-weight:700;color:#1F262E;margin-bottom:.38rem}
+.qz-fb-exp{font-size:.91rem;color:#2E3640;line-height:1.65}
+.qz-fb-actions{margin-top:.85rem;display:flex;justify-content:flex-end}
+.qz-btn-primary{
+  background:linear-gradient(135deg,#2D383D 0%,#435D59 100%);
+  color:#FFFFFF;border:none;border-radius:999px;
+  padding:.62rem 1.35rem;font-size:.9rem;font-weight:600;cursor:pointer;
+  box-shadow:0 6px 16px rgba(45,56,61,.24);
+  transition:filter .16s ease,transform .12s ease;
+}
+.qz-btn-primary:hover{filter:brightness(1.08)}
+.qz-btn-primary:active{transform:scale(.98)}
+.qz-btn-secondary{
+  background:rgba(227,224,218,.92);color:#222830;
+  border:1px solid rgba(42,49,56,.16);border-radius:999px;
+  padding:.62rem 1.25rem;font-size:.9rem;font-weight:600;cursor:pointer;
+  transition:background .16s ease,border-color .16s ease;
+}
+.qz-btn-secondary:hover{background:rgba(214,211,204,.98);border-color:rgba(42,49,56,.28)}
+.qz-result{text-align:center;padding:2rem 1.5rem}
+.qz-res-emoji{font-size:2.6rem;line-height:1.1;margin-bottom:.45rem}
+.qz-res-kicker{font-size:.82rem;font-weight:700;color:#4A6F68;letter-spacing:.04em}
+.qz-res-score{font-size:2.3rem;font-weight:800;color:#1F262E;margin:.35rem 0 .25rem}
+.qz-res-score span{font-size:1rem;font-weight:600;color:#5A646E}
+.qz-res-rank{
+  display:inline-block;padding:.3rem .95rem;border-radius:999px;margin:.35rem 0 .7rem;
+  background:rgba(201,150,59,.18);border:1px solid rgba(201,150,59,.42);
+  color:#7A5110;font-size:.96rem;font-weight:700;
+}
+.qz-res-desc{max-width:460px;margin:0 auto 1.3rem;font-size:.94rem;color:#3E4752;line-height:1.65}
+.qz-res-actions{display:flex;justify-content:center;gap:.7rem;flex-wrap:wrap}
 .ab-overlay-inner{max-width:1320px;margin:0 auto;padding:2.65rem 1rem 4rem;box-sizing:border-box}
 .ab-overlay-nav{
   display:flex;align-items:center;justify-content:space-between;gap:1.1rem;flex-wrap:wrap;
@@ -5771,7 +6443,7 @@ body.gw-about-open #gw-about-overlay{
     flex:1 0 100%!important;min-width:100%!important;width:100%!important;margin-bottom:.15rem!important;
   }
   [data-testid="stHorizontalBlock"]:has(.top-nav-anchor) > [data-testid="stColumn"]:nth-child(n+2){
-    flex:1 1 calc((100% - 1rem) / 3)!important;min-width:0!important;width:auto!important;
+    flex:1 1 calc(50% - .25rem)!important;min-width:0!important;width:auto!important;
   }
   [data-testid="stHorizontalBlock"]:has(.top-nav-anchor) .gw-nav-about-btn,
   [data-testid="stHorizontalBlock"]:has(.top-nav-anchor) [data-testid="stPopover"] button,
@@ -5832,8 +6504,10 @@ body.gw-about-open #gw-about-overlay{
   .st-key-gw_bottom_dock [data-testid="stTextInput"] input{
     font-size:16px!important;
   }
-  .ab-overlay-inner{padding:1.25rem .8rem 3.5rem}
-  .ab-overlay-nav{padding:.65rem .85rem;gap:.6rem}
+  .ab-overlay-inner,.qz-inner{padding:1.25rem .8rem 3.5rem}
+  .ab-overlay-nav,.qz-nav{padding:.65rem .85rem;gap:.6rem}
+  .qz-card{padding:1.15rem 1rem;border-radius:16px}
+  .qz-question{font-size:1.06rem}
   .ab-layer-back,.ab-layer-front{width:94%}
   .ab-layer-front{margin-top:-44px}
   .ab-stage-fade-y{
@@ -5846,8 +6520,8 @@ body.gw-about-open #gw-about-overlay{
   }
 }
 @media (prefers-reduced-motion:reduce){
-  #root,#gw-about-overlay,.st-key-gw_left_hist_drawer,.gw-hist-drawer,.st-key-gw_bottom_dock,.gw-fixed-dock,.block-container,.ab-layer-back,.ab-layer-front{transition:none!important}
-  #root,#gw-about-overlay{transform:none!important}
+  #root,#gw-about-overlay,#gw-quiz-overlay,.st-key-gw_left_hist_drawer,.gw-hist-drawer,.st-key-gw_bottom_dock,.gw-fixed-dock,.block-container,.ab-layer-back,.ab-layer-front{transition:none!important}
+  #root,#gw-about-overlay,#gw-quiz-overlay{transform:none!important}
   .gw-star.is-filled.is-radiant{animation:none!important;transform:none!important;filter:drop-shadow(0 0 4px rgba(245,180,24,.55))!important}
   .ab-rv-armed,.ab-rv-armed.ab-rv-left,.ab-rv-armed.ab-rv-right,.ab-rv-armed.ab-rv-back,.ab-rv-armed.ab-rv-front{
     opacity:1!important;transform:none!important;filter:none!important;transition:none!important;
@@ -5891,7 +6565,7 @@ acc_btn_label = (
     f"👤 {auth_user[:6]}…" if auth_user and len(auth_user) > 7 else (f"👤 {auth_user}" if auth_user else "👤 帳號")
 )
 
-nav_brand, nav_kb, nav_acc, nav_info = st.columns([2.72, 0.86, 0.94, 0.74], vertical_alignment="center")
+nav_brand, nav_kb, nav_acc, nav_quiz, nav_info = st.columns([2.35, 0.80, 0.86, 0.96, 0.70], vertical_alignment="center")
 with nav_brand:
     st.markdown(
         f"""
@@ -5997,6 +6671,12 @@ with nav_acc:
                 f'<button type="button" class="gw-pop-hist-btn" data-gw-open-hist="1">🕘 紀錄 ({len(active_history)})</button>',
                 unsafe_allow_html=True,
             )
+
+with nav_quiz:
+    st.markdown(
+        '<div class="gw-nav-btn-wrap"><button type="button" class="gw-nav-about-btn" data-gw-open-quiz="1">🎯 漂綠挑戰</button></div>',
+        unsafe_allow_html=True,
+    )
 
 with nav_info:
     st.markdown(
