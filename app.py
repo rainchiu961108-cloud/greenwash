@@ -5064,9 +5064,7 @@ section[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!i
 [data-testid="stCheckbox"] label p,[data-testid="stWidgetLabel"] p{color:#222830!important}
 
 /* 底部固定細長圓潤懸浮暖石灰玻璃膠囊指令列 */
-.gw-dock-anchor,.gw-plus-has-items{display:none}
-[data-testid="stElementContainer"]:has(.gw-plus-has-items),
-.stElementContainer:has(.gw-plus-has-items){display:none!important}
+.gw-dock-anchor{display:none}
 .st-key-gw_bottom_dock,.gw-fixed-dock{
   background:rgba(241,238,233,.93)!important;
   backdrop-filter:blur(10px)!important;-webkit-backdrop-filter:blur(10px)!important;
@@ -5110,9 +5108,9 @@ section[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!i
 .gw-fixed-dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) [data-testid="stPopoverButton"],
 .st-key-gw_bottom_dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) [data-testid="stPopover"] button,
 .gw-fixed-dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) [data-testid="stPopover"] button{
-  width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important;
-  padding:0!important;border-radius:50%!important;
-  display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:0!important;
+  width:auto!important;min-width:74px!important;height:44px!important;min-height:44px!important;
+  padding:0 16px!important;border-radius:999px!important;
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:4px!important;
 }
 .st-key-gw_bottom_dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) [data-testid="stPopoverButton"] > div,
 .gw-fixed-dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) [data-testid="stPopoverButton"] > div,
@@ -5121,36 +5119,10 @@ section[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!i
   margin:0!important;padding:0!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;
 }
 .st-key-gw_bottom_dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) [data-testid="stPopoverButton"] p,
-.st-key-gw_bottom_dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) [data-testid="stPopoverButton"] span,
 .gw-fixed-dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) [data-testid="stPopoverButton"] p,
-.gw-fixed-dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) [data-testid="stPopoverButton"] span,
 .st-key-gw_bottom_dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) [data-testid="stPopover"] button p,
-.st-key-gw_bottom_dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) [data-testid="stPopover"] button span,
-.gw-fixed-dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) [data-testid="stPopover"] button p,
-.gw-fixed-dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) [data-testid="stPopover"] button span{
-  font-size:1.35rem!important;line-height:1!important;margin:0!important;
-}
-.st-key-gw_bottom_dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) [data-testid="stPopoverButton"] svg,
-.gw-fixed-dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) [data-testid="stPopoverButton"] svg,
-.st-key-gw_bottom_dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) [data-testid="stPopover"] button svg,
-.gw-fixed-dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) [data-testid="stPopover"] button svg{
-  display:none!important;
-}
-.st-key-gw_bottom_dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1):has(.gw-plus-has-items) [data-testid="stPopoverButton"],
-.gw-fixed-dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1):has(.gw-plus-has-items) [data-testid="stPopoverButton"],
-.st-key-gw_bottom_dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1):has(.gw-plus-has-items) [data-testid="stPopover"] button,
-.gw-fixed-dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1):has(.gw-plus-has-items) [data-testid="stPopover"] button{
-  width:auto!important;min-width:44px!important;padding:0 13px!important;border-radius:999px!important;
-}
-.st-key-gw_bottom_dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1):has(.gw-plus-has-items) [data-testid="stPopoverButton"] p,
-.st-key-gw_bottom_dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1):has(.gw-plus-has-items) [data-testid="stPopoverButton"] span,
-.gw-fixed-dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1):has(.gw-plus-has-items) [data-testid="stPopoverButton"] p,
-.gw-fixed-dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1):has(.gw-plus-has-items) [data-testid="stPopoverButton"] span,
-.st-key-gw_bottom_dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1):has(.gw-plus-has-items) [data-testid="stPopover"] button p,
-.st-key-gw_bottom_dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1):has(.gw-plus-has-items) [data-testid="stPopover"] button span,
-.gw-fixed-dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1):has(.gw-plus-has-items) [data-testid="stPopover"] button p,
-.gw-fixed-dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1):has(.gw-plus-has-items) [data-testid="stPopover"] button span{
-  font-size:.86rem!important;white-space:nowrap!important;
+.gw-fixed-dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) [data-testid="stPopover"] button p{
+  font-size:.96rem!important;line-height:1!important;margin:0!important;white-space:nowrap!important;
 }
 .gw-fixed-dock [data-testid="stVerticalBlock"],.st-key-gw_bottom_dock [data-testid="stVerticalBlock"]{gap:0!important}
 .gw-fixed-dock .stElementContainer,.st-key-gw_bottom_dock .stElementContainer{margin-bottom:0!important}
@@ -6019,7 +5991,7 @@ with nav_info:
 # --- 上方主舞台佔位區（報告結果／雙核心評分說明置於視覺主角位置；固定容器鍵與順序避免重繪錯位） ---
 stage_container = st.container(key="gw_main_stage")
 
-# --- 底部 Gemini 風格細長懸浮玻璃膠囊指令列（正圓形 ＋ 網址／上傳／拍照、單行文案與水波紋主按鈕） ---
+# --- 底部 Gemini 風格細長懸浮玻璃膠囊指令列（長橢圓 ＋ 網址／上傳／拍照、單行文案與水波紋主按鈕） ---
 if st.session_state.pop("gw_url_clear_pending", False):
     st.session_state["gw_url_input"] = ""
     st.session_state["gw_url_check"] = None
@@ -6046,8 +6018,6 @@ with st.container(border=True, key="gw_bottom_dock"):
     dock_plus, dock_text, dock_cta = st.columns([0.45, 4.2, 1.05], vertical_alignment="center")
 
     with dock_plus:
-        if n_uploaded or url_is_ready:
-            st.markdown('<span class="gw-plus-has-items"></span>', unsafe_allow_html=True)
         with st.popover(plus_label, use_container_width=False):
             st.markdown("##### 🔗 貼上商品網址（先檢測可否讀取）")
             url_col, btn_col = st.columns([3.3, 1.1], vertical_alignment="center")
