@@ -6389,6 +6389,17 @@ body.gw-quiz-open #gw-quiz-overlay{
     opacity .68s cubic-bezier(.16,1,.3,1) var(--ab-delay,0ms),
     transform .74s cubic-bezier(.16,1,.3,1) var(--ab-delay,0ms);
 }
+.gw-page-disclaimer{
+  margin:2.1rem auto .35rem;
+  padding:.95rem 1.2rem .2rem;
+  max-width:860px;
+  border-top:1px solid rgba(42,49,56,.09);
+  text-align:center;
+  font-size:.76rem;
+  line-height:1.7;
+  color:#7A838D;
+}
+.gw-page-disclaimer strong{color:#66707A;font-weight:600}
 /* 全裝置三段式響應式適配：中小筆電／矮螢幕自動微縮一屏呈現 ＋ 手機直立專屬版型（不影響大桌機原樣） */
 @media (min-width:769px) and (max-width:1380px),(min-width:769px) and (max-height:780px){
   .block-container{padding-top:1.5rem!important;padding-bottom:92px!important}
@@ -6625,7 +6636,6 @@ with nav_acc:
             )
             st.button("🚪 登出帳號", key="acc_logout_btn", use_container_width=True, on_click=_cb_logout)
         else:
-            st.caption("免綁定 Google／信箱！隨便自創代號與密碼，跨裝置永久同步檢驗報告（絕不儲存照片）。")
             auth_mode = st.radio(
                 "帳號操作",
                 ("🔑 登入現有帳號", "✨ 註冊新帳號"),
@@ -6832,9 +6842,9 @@ with st.container(border=True, key="gw_left_hist_drawer"):
 
     sub_html = (
         (
-            f"帳號 <strong>{html.escape(auth_user)}</strong> · 已同步 {len(active_history)} 筆（無上限・絕不存照片）"
+            f"帳號 <strong>{html.escape(auth_user)}</strong> · 已同步 {len(active_history)} 筆（無上限）"
             if is_unlimited_user
-            else f"帳號 <strong>{html.escape(auth_user)}</strong> · 已同步 {len(active_history)} 筆（絕不存照片）"
+            else f"帳號 <strong>{html.escape(auth_user)}</strong> · 已同步 {len(active_history)} 筆"
         )
         if auth_user
         else f"訪客暫存 · 最多 {MAX_HISTORY_ITEMS} 筆（登入可永久同步）"
@@ -6955,3 +6965,12 @@ with stage_container:
         render_report_dashboard(st.session_state["current_report"])
     else:
         render_scoring_guide()
+
+st.markdown(
+    """
+    <footer class="gw-page-disclaimer">
+        <strong>免責聲明：</strong>本平台所產出之永續表現分級、混紡回收評估與漂綠風險查核結果，係由 AI 依據使用者提供之圖片、文字或公開網頁資訊結合既有永續準則自動推論，僅供消費選購與環保教育參考，不構成具法律效力之檢驗報告、官方認證或針對特定品牌之商業評價；實際商品材質、洗護規範與第三方認證效力，請以商品實體標示及各驗證機構公開資料庫為準。
+    </footer>
+    """,
+    unsafe_allow_html=True,
+)
