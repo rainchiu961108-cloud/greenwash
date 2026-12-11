@@ -3180,13 +3180,17 @@ def run_ai_analysis(
         )
     elif has_claim_text or len(image_bytes_list) > 1:
         mode_hint = (
-            "【本次輸入模式】：使用者已提供多張圖片或品牌宣傳文字，"
-            "請完整輸出第 1～5 點（包含第 2 點【宣傳 vs. 實際成分交叉對照表】）。"
+            "【本次輸入模式】：使用者已提供多張圖片或品牌宣傳文字（未手動區分現場／網購，請自動依內容判別）。"
+            "請先自動辨識圖片是「實體水洗標／吊牌」還是「網購賣場／商品頁截圖」："
+            "若為網購商品頁截圖（無實體水洗標），第 1 區請改用「✅ 頁面已確認」與「❓ 頁面未顯示」、避免要求「補拍」，並於資訊缺漏時在末尾 ===SUSTAIN_DATA=== 的『賣家提問』欄位產出禮貌實用的私訊提問範本；"
+            "若包含品牌宣傳文案或環保宣稱圖，請完整輸出第 1～5 點（包含第 2 點【宣傳 vs. 實際成分交叉對照表】）。"
         )
     elif len(image_bytes_list) == 1:
         mode_hint = (
-            "【本次輸入模式】：使用者未填寫宣傳文字且僅上傳 1 張圖片。"
-            "請先檢視該圖是否包含品牌環保／永續宣傳標語；若僅為單張水洗標／成分標籤照片，"
+            "【本次輸入模式】：使用者未填寫宣傳文字且僅上傳 1 張圖片（請自動依圖片內容判別為實體標籤或網購截圖）。"
+            "若該圖為「網購商品頁／賣場截圖」（無實體水洗標），第 1 區請改用「✅ 頁面已確認」與「❓ 頁面未顯示」、避免要求「補拍」，"
+            "若資訊缺漏請在末尾 ===SUSTAIN_DATA=== 的『賣家提問』欄位產出私訊提問範本，且若圖含品牌宣稱或賣場規格請完整輸出第 1～5 點；"
+            "若僅為單張實體水洗標／成分標籤照片且無任何品牌環保／永續宣傳標語，"
             "請直接省略【宣傳 vs. 實際成分交叉對照表】，並將後續三個章節直接順編為 "
             "### 2. 【混紡回收難度拆解】、### 3. 【漂綠七宗罪與環境足跡查核】、### 4. 【永續替代與洗護建議】（維持 1、2、3、4 連貫編號）。"
         )
@@ -5060,13 +5064,15 @@ section[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!i
 [data-testid="stCheckbox"] label p,[data-testid="stWidgetLabel"] p{color:#222830!important}
 
 /* 底部固定細長圓潤懸浮暖石灰玻璃膠囊指令列 */
-.gw-dock-anchor{display:none}
+.gw-dock-anchor,.gw-plus-has-items{display:none}
+[data-testid="stElementContainer"]:has(.gw-plus-has-items),
+.stElementContainer:has(.gw-plus-has-items){display:none!important}
 .st-key-gw_bottom_dock,.gw-fixed-dock{
   background:rgba(241,238,233,.93)!important;
   backdrop-filter:blur(10px)!important;-webkit-backdrop-filter:blur(10px)!important;
   border:1px solid rgba(42,49,56,.15)!important;
   border-radius:999px!important;
-  padding:.35rem .55rem!important;
+  padding:.38rem .52rem!important;
   margin-top:1rem!important;
   box-shadow:0 16px 40px rgba(34,40,48,.14),inset 0 1px 0 rgba(255,248,230,.95)!important;
 }
@@ -5074,15 +5080,77 @@ section[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!i
   .st-key-gw_bottom_dock,.gw-fixed-dock{
     position:fixed!important;bottom:16px!important;left:50vw!important;
     transform:translateX(-50%)!important;
-    width:min(980px,calc(100vw - 2.4rem))!important;
+    width:min(760px,calc(100vw - 2.4rem))!important;
     z-index:95!important;margin-top:0!important;
     transition:left .36s cubic-bezier(.16,1,.3,1),width .36s cubic-bezier(.16,1,.3,1)!important;
   }
   body.gw-hist-open .st-key-gw_bottom_dock,
   body.gw-hist-open .gw-fixed-dock{
     left:calc(50vw + 146px)!important;
-    width:min(940px,calc(100vw - 340px))!important;
+    width:min(720px,calc(100vw - 340px))!important;
   }
+  .st-key-gw_bottom_dock [data-testid="stHorizontalBlock"],
+  .gw-fixed-dock [data-testid="stHorizontalBlock"]{
+    display:flex!important;flex-wrap:nowrap!important;align-items:center!important;gap:.55rem!important;
+  }
+  .st-key-gw_bottom_dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1),
+  .gw-fixed-dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1){
+    flex:0 0 auto!important;width:auto!important;min-width:0!important;
+  }
+  .st-key-gw_bottom_dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(2),
+  .gw-fixed-dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(2){
+    flex:1 1 auto!important;width:auto!important;min-width:0!important;
+  }
+  .st-key-gw_bottom_dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(3),
+  .gw-fixed-dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(3){
+    flex:0 0 auto!important;width:auto!important;min-width:136px!important;
+  }
+}
+.st-key-gw_bottom_dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) [data-testid="stPopoverButton"],
+.gw-fixed-dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) [data-testid="stPopoverButton"],
+.st-key-gw_bottom_dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) [data-testid="stPopover"] button,
+.gw-fixed-dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) [data-testid="stPopover"] button{
+  width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important;
+  padding:0!important;border-radius:50%!important;
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:0!important;
+}
+.st-key-gw_bottom_dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) [data-testid="stPopoverButton"] > div,
+.gw-fixed-dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) [data-testid="stPopoverButton"] > div,
+.st-key-gw_bottom_dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) [data-testid="stPopover"] button > div,
+.gw-fixed-dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) [data-testid="stPopover"] button > div{
+  margin:0!important;padding:0!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;
+}
+.st-key-gw_bottom_dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) [data-testid="stPopoverButton"] p,
+.st-key-gw_bottom_dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) [data-testid="stPopoverButton"] span,
+.gw-fixed-dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) [data-testid="stPopoverButton"] p,
+.gw-fixed-dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) [data-testid="stPopoverButton"] span,
+.st-key-gw_bottom_dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) [data-testid="stPopover"] button p,
+.st-key-gw_bottom_dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) [data-testid="stPopover"] button span,
+.gw-fixed-dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) [data-testid="stPopover"] button p,
+.gw-fixed-dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) [data-testid="stPopover"] button span{
+  font-size:1.35rem!important;line-height:1!important;margin:0!important;
+}
+.st-key-gw_bottom_dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) [data-testid="stPopoverButton"] svg,
+.gw-fixed-dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) [data-testid="stPopoverButton"] svg,
+.st-key-gw_bottom_dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) [data-testid="stPopover"] button svg,
+.gw-fixed-dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) [data-testid="stPopover"] button svg{
+  display:none!important;
+}
+.st-key-gw_bottom_dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1):has(.gw-plus-has-items) [data-testid="stPopoverButton"],
+.gw-fixed-dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1):has(.gw-plus-has-items) [data-testid="stPopoverButton"],
+.st-key-gw_bottom_dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1):has(.gw-plus-has-items) [data-testid="stPopover"] button,
+.gw-fixed-dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1):has(.gw-plus-has-items) [data-testid="stPopover"] button{
+  width:auto!important;min-width:44px!important;padding:0 13px!important;border-radius:999px!important;
+}
+.st-key-gw_bottom_dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1):has(.gw-plus-has-items) [data-testid="stPopoverButton"] p,
+.st-key-gw_bottom_dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1):has(.gw-plus-has-items) [data-testid="stPopoverButton"] span,
+.gw-fixed-dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1):has(.gw-plus-has-items) [data-testid="stPopoverButton"] p,
+.gw-fixed-dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1):has(.gw-plus-has-items) [data-testid="stPopoverButton"] span,
+.st-key-gw_bottom_dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1):has(.gw-plus-has-items) [data-testid="stPopover"] button p,
+.st-key-gw_bottom_dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1):has(.gw-plus-has-items) [data-testid="stPopover"] button span,
+.gw-fixed-dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1):has(.gw-plus-has-items) [data-testid="stPopover"] button p,
+.gw-fixed-dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1):has(.gw-plus-has-items) [data-testid="stPopover"] button span{
+  font-size:.86rem!important;white-space:nowrap!important;
 }
 .gw-fixed-dock [data-testid="stVerticalBlock"],.st-key-gw_bottom_dock [data-testid="stVerticalBlock"]{gap:0!important}
 .gw-fixed-dock .stElementContainer,.st-key-gw_bottom_dock .stElementContainer{margin-bottom:0!important}
@@ -5252,18 +5320,21 @@ body.gw-hist-open .gw-hist-drawer{
   border:none!important;
   box-shadow:none!important;
 }
+.st-key-gw_bottom_dock [data-testid="stTextInputRootElement"],
 .gw-fixed-dock [data-testid="stTextInputRootElement"]{
-  background:rgba(216,220,226,.56)!important;
-  background-color:rgba(216,220,226,.56)!important;
-  border:1px solid rgba(42,49,56,.14)!important;
+  background:rgba(255,253,249,.62)!important;
+  background-color:rgba(255,253,249,.62)!important;
+  border:1px solid rgba(42,49,56,.11)!important;
   border-radius:999px!important;
-  padding:2px 14px!important;
-  box-shadow:inset 0 1px 3px rgba(34,40,48,.06)!important;
+  min-height:44px!important;
+  padding:2px 16px!important;
+  box-shadow:inset 0 1px 2px rgba(34,40,48,.04)!important;
   transition:background .2s ease,border-color .2s ease!important;
 }
+.st-key-gw_bottom_dock [data-testid="stTextInputRootElement"]:focus-within,
 .gw-fixed-dock [data-testid="stTextInputRootElement"]:focus-within{
-  background:rgba(255,253,248,.90)!important;
-  background-color:rgba(255,253,248,.90)!important;
+  background:rgba(255,253,248,.92)!important;
+  background-color:rgba(255,253,248,.92)!important;
   border-color:rgba(214,158,72,.58)!important;
 }
 [data-testid="stPopoverBody"] [data-testid="stTextInputRootElement"]{
@@ -5754,15 +5825,15 @@ body.gw-about-open #gw-about-overlay{
     gap:.45rem!important;align-items:center!important;
   }
   .st-key-gw_bottom_dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1),
+  .gw-fixed-dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1){
+    flex:0 0 auto!important;width:auto!important;min-width:0!important;
+  }
   .st-key-gw_bottom_dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(2),
-  .gw-fixed-dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1),
   .gw-fixed-dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(2){
-    flex:1 1 calc(50% - .25rem)!important;min-width:0!important;width:calc(50% - .25rem)!important;
+    flex:1 1 0!important;min-width:0!important;width:auto!important;
   }
   .st-key-gw_bottom_dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(3),
-  .st-key-gw_bottom_dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(4),
-  .gw-fixed-dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(3),
-  .gw-fixed-dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(4){
+  .gw-fixed-dock [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(3){
     flex:1 0 100%!important;min-width:100%!important;width:100%!important;
   }
   .gw-fixed-dock [data-testid="stTextInputRootElement"],
@@ -5948,13 +6019,11 @@ with nav_info:
 # --- 上方主舞台佔位區（報告結果／雙核心評分說明置於視覺主角位置；固定容器鍵與順序避免重繪錯位） ---
 stage_container = st.container(key="gw_main_stage")
 
-# --- 底部 Gemini 風格細長懸浮玻璃膠囊指令列（＋ 合併網址／上傳／拍照、情境膠囊、單行文案與水波紋主按鈕） ---
+# --- 底部 Gemini 風格細長懸浮玻璃膠囊指令列（正圓形 ＋ 網址／上傳／拍照、單行文案與水波紋主按鈕） ---
 if st.session_state.pop("gw_url_clear_pending", False):
     st.session_state["gw_url_input"] = ""
     st.session_state["gw_url_check"] = None
 
-cur_mode_val = st.session_state.get("gw_input_mode", "🏷️ 現場／已有衣服（拍水洗標）")
-is_online_preview = str(cur_mode_val).startswith("🛒")
 n_uploaded = len(st.session_state.get("unified_uploader") or [])
 cur_url_raw = str(st.session_state.get("gw_url_input", "")).strip()
 cur_url_check = st.session_state.get("gw_url_check")
@@ -5971,27 +6040,15 @@ elif url_is_ready:
     plus_label = "＋ 🔗"
 else:
     plus_label = "＋"
-mode_label = "🛒 網購" if is_online_preview else "🏷️ 現場"
 
 with st.container(border=True, key="gw_bottom_dock"):
     st.markdown('<span class="gw-dock-anchor"></span>', unsafe_allow_html=True)
-    dock_plus, dock_mode, dock_text, dock_cta = st.columns([0.56, 0.76, 2.78, 0.90], vertical_alignment="center")
-
-    with dock_mode:
-        with st.popover(mode_label, use_container_width=True):
-            st.markdown("##### 🎛️ 切換檢驗情境")
-            input_mode = st.radio(
-                "選擇檢驗情境",
-                ("🏷️ 現場／已有衣服（拍水洗標）", "🛒 網購下單前（免水洗標）"),
-                key="gw_input_mode",
-                label_visibility="collapsed",
-            )
-            is_online_mode = input_mode.startswith("🛒")
-            if is_online_mode:
-                st.caption("✅ 請截：成分比例／產地、認證標章、環保宣稱圖 ｜ ❌ 免截：穿搭照、尺寸表、評價")
+    dock_plus, dock_text, dock_cta = st.columns([0.45, 4.2, 1.05], vertical_alignment="center")
 
     with dock_plus:
-        with st.popover(plus_label, use_container_width=True):
+        if n_uploaded or url_is_ready:
+            st.markdown('<span class="gw-plus-has-items"></span>', unsafe_allow_html=True)
+        with st.popover(plus_label, use_container_width=False):
             st.markdown("##### 🔗 貼上商品網址（先檢測可否讀取）")
             url_col, btn_col = st.columns([3.3, 1.1], vertical_alignment="center")
             with url_col:
@@ -6035,11 +6092,7 @@ with st.container(border=True, key="gw_bottom_dock"):
 
             st.divider()
             st.markdown("##### 📎 新增衣物照片")
-            uploader_label = (
-                f"上傳賣場規格或宣稱截圖（最多 {MAX_IMAGES} 張）"
-                if is_online_mode
-                else f"上傳水洗標／吊牌或商品頁（最多 {MAX_IMAGES} 張）"
-            )
+            uploader_label = f"上傳水洗標、吊牌或商品頁截圖（最多 {MAX_IMAGES} 張）"
             uploaded_files = st.file_uploader(
                 uploader_label,
                 type=["jpg", "jpeg", "png", "webp"],
@@ -6069,11 +6122,7 @@ with st.container(border=True, key="gw_bottom_dock"):
             st.caption("💡 圖片僅於記憶體即時判讀，絕不儲存於硬碟；網購無水洗標或未附國際認證時，系統仍會公正體檢並附上賣家提問範本。")
 
     with dock_text:
-        text_placeholder = (
-            "貼上賣場成分說明、產地或環保宣傳（點左側 ＋ 可貼網址或上傳截圖）..."
-            if is_online_mode
-            else "選填品牌宣傳文案或環保宣言（點左側 ＋ 可貼網址、上傳水洗標或拍照）..."
-        )
+        text_placeholder = "貼上品牌宣傳文案或賣場規格（點左側 ＋ 傳水洗標、拍照或貼網址）"
         claim_text = st.text_input(
             "品牌宣傳文案或賣場規格",
             placeholder=text_placeholder,
@@ -6198,7 +6247,10 @@ with stage_container:
         elif not API_KEYS:
             st.error("❌ 尚未在 `.env` 或雲端 Secrets 中設定有效的 `GEMINI_API_KEYS`。")
         else:
-            effective_online_mode = bool(is_online_mode or (verified_url and not processed_images))
+            effective_online_mode = bool(
+                (verified_url and not processed_images)
+                or (claim_text.strip() and not processed_images)
+            )
             kb_query_text = "\n".join(part for part in (claim_text.strip(), verified_url_kb_hint) if part)
             retrieved_kb = (
                 retrieve_relevant_kb_context(KB_CHUNKS_BY_FILE, kb_query_text)
