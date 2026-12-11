@@ -1069,6 +1069,7 @@ _NEG_OR_HYPO_CERT_TOKENS = (
     "未標示", "未附", "未達", "缺乏", "缺少", "沒有", "僅有", "自繪", "自創", "非國際",
     "建議", "推薦", "替代", "若能", "改選", "優先選擇", "未來",
     "如無", "無出示", "未出示", "未提供", "無佐證", "未獲", "不具", "並非", "例如", "諸如",
+    "畫面未顯示", "頁面未顯示", "未顯示", "尚未見", "像是", "如 ", "等國際", "等第三方", "等認證", "等標章", "無標章", "不含",
 )
 
 
@@ -1168,13 +1169,16 @@ def parse_report_sections(report_text: str) -> dict[int, str]:
 def _extract_certs_from_text(text: str) -> list[str]:
     """從文字片段抽取實際檢出的國際認證，排除否定與推薦語句"""
     found: list[str] = []
-    for clause in re.split(r"[；;，,。\n（(｜|]", text):
-        if any(tok in clause for tok in _NEG_OR_HYPO_CERT_TOKENS):
+    for line in text.splitlines():
+        if "畫面未顯示" in line or "頁面未顯示" in line:
             continue
-        clause_lower = clause.lower()
-        for cert in KNOWN_CERTS:
-            if cert.lower() in clause_lower and cert not in found:
-                found.append(cert)
+        for clause in re.split(r"[；;，,。\n｜|]", line):
+            if any(tok in clause for tok in _NEG_OR_HYPO_CERT_TOKENS):
+                continue
+            clause_lower = clause.lower()
+            for cert in KNOWN_CERTS:
+                if cert.lower() in clause_lower and cert not in found:
+                    found.append(cert)
     return found
 
 
@@ -1463,7 +1467,7 @@ def parse_sustain_data(
         def_eco = ("B", "無高負擔紅旗之日常基礎材質")
 
     eco_grade = _split_pair("永續表現", ("A", "B", "C", "D", "暫不評級"), *def_eco)
-    if eco_grade["level"] == "A" and not has_cert:
+    if eco_grade["level"] == "A" and cert_bonus["level"] != "有":
         eco_grade = {
             "level": "B",
             "desc": eco_grade["desc"] if "認證" not in eco_grade["desc"] else "單一純質友善，缺全面性認證屬日常款",
@@ -1566,6 +1570,14 @@ def sync_kpi_with_sustain_data(
         synced["recycling"] = ("🔄 第二級", "同屬性混紡・多屬降級回收", "risk-mid")
     elif rec_lvl == "第三級":
         synced["recycling"] = ("⛔ 第三級", "異質混紡或含彈性纖維・回收死角", "risk-high")
+
+    cert_bonus = ((sdata or {}).get("dims") or {}).get("cert_bonus") or {}
+    cert_lvl = str(cert_bonus.get("level") or "")
+    cert_desc = str(cert_bonus.get("desc") or "").strip()
+    if info_status == "無關" or cert_lvl == "無":
+        synced["certs"] = ("🏷️ 無國際標章", "日常服飾多無認證（屬加分項），請看下方 4 大永續維度", "risk-neutral")
+    elif cert_lvl == "有" and not synced["certs"][0].startswith("✅") and cert_desc:
+        synced["certs"] = ("✅ " + cert_desc, "具國際第三方信任背書（永續加分項）", "risk-low")
     return synced
 
 
@@ -1610,14 +1622,18 @@ def compute_star_rating(
     is_partial = 0 < rated_max < 10
 
     cert_title = kpi["certs"][0]
-    cert_bonus_lvl = (sdata or {}).get("dims", {}).get("cert_bonus", {}).get("level", "無")
-    is_certified = bool(cert_title.startswith("✅") or cert_bonus_lvl == "有")
-    if cert_title.startswith("✅"):
-        cert_names = cert_title.replace("✅ ", "", 1).strip()
-    elif is_certified:
-        cert_names = str((sdata or {}).get("dims", {}).get("cert_bonus", {}).get("desc", "")).strip()
-    else:
+    cert_bonus_lvl = (sdata or {}).get("dims", {}).get("cert_bonus", {}).get("level", "")
+    if sdata is not None and cert_bonus_lvl == "無":
+        is_certified = False
         cert_names = ""
+    else:
+        is_certified = bool(cert_title.startswith("✅") or cert_bonus_lvl == "有")
+        if cert_title.startswith("✅"):
+            cert_names = cert_title.replace("✅ ", "", 1).strip()
+        elif is_certified:
+            cert_names = str((sdata or {}).get("dims", {}).get("cert_bonus", {}).get("desc", "")).strip()
+        else:
+            cert_names = ""
 
     if is_unrated:
         verdict = "未偵測到服飾資訊・暫不評級"
@@ -1766,7 +1782,7 @@ def render_kpi_cards(
         return f'<div class="kpi-star-line">{row}<span class="kpi-star-num">{html.escape(num_txt)}</span></div>'
 
     cert_fx_html = (
-        '<div class="kpi-star-line"><span class="kpi-cert-fx is-radiant">✨ 璀璨金星特效已啟用</span></div>'
+        ""
         if is_cert
         else '<div class="kpi-star-line"><span class="kpi-cert-fx is-standard">一般星級（無標章不扣分）</span></div>'
     )
@@ -2158,7 +2174,7 @@ def _build_export_poster_html(
         return f'<div class="exp-kpi-stars">{row}<span class="exp-kpi-star-num">{html.escape(num_txt)}</span></div>'
 
     cert_fx = (
-        '<div class="exp-kpi-stars"><span class="exp-cert-fx is-radiant">✨ 璀璨金星特效已啟用</span></div>'
+        ""
         if is_cert
         else '<div class="exp-kpi-stars"><span class="exp-cert-fx is-standard">一般星級（無標章不扣分）</span></div>'
     )
