@@ -32,9 +32,50 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 _TW_TZ = timezone(timedelta(hours=8))
 
 
-def _now_tw_str(fmt: str = "%H:%M:%S") -> str:
+def _now_tw_str(fmt: str = "%Y/%m/%d %H:%M:%S") -> str:
     """取得台灣標準時間（UTC+8）格式化字串，避免雲端伺服器 UTC 時區差 8 小時"""
     return datetime.now(_TW_TZ).strftime(fmt)
+
+
+_HAS_DATE_RE = re.compile(r"\d{4}[-/]\d{1,2}[-/]\d{1,2}")
+_ISO_FRAC_RE = re.compile(r"\.\d+")
+
+
+def _format_record_time(
+    raw_time: str | None,
+    created_at: str | None = None,
+    record_id: int | str | None = None,
+) -> str:
+    """確保檢驗紀錄時間包含 YYYY/MM/DD 日期；舊紀錄僅含 HH:MM:SS 時自動由 record_id 或 created_at 還原台灣日期"""
+    txt = str(raw_time or "").strip()
+    if txt and _HAS_DATE_RE.search(txt):
+        return txt
+
+    dt_tw: datetime | None = None
+    if record_id is not None:
+        try:
+            rid = int(record_id)
+            if 1_500_000_000_000 <= rid <= 4_102_444_800_000:
+                dt_tw = datetime.fromtimestamp(rid / 1000.0, tz=_TW_TZ)
+        except Exception:
+            dt_tw = None
+
+    if dt_tw is None and created_at:
+        try:
+            iso = str(created_at).strip()
+            if iso.endswith("Z"):
+                iso = iso[:-1] + "+00:00"
+            iso = _ISO_FRAC_RE.sub("", iso)
+            parsed = datetime.fromisoformat(iso)
+            if parsed.tzinfo is None:
+                parsed = parsed.replace(tzinfo=timezone.utc)
+            dt_tw = parsed.astimezone(_TW_TZ)
+        except Exception:
+            dt_tw = None
+
+    if dt_tw is not None:
+        return dt_tw.strftime("%Y/%m/%d %H:%M:%S")
+    return txt
 
 
 MODELS_TO_TRY = ("gemini-3.8-flash", "gemini-3.5-flash")
@@ -479,7 +520,7 @@ def fetch_cloud_records(
 ) -> tuple[bool, list[dict], str]:
     """讀取指定帳號的雲端歷史檢驗紀錄（由新到舊；limit=None 時分批讀取全部）"""
     quoted = urllib.parse.quote(username, safe="")
-    select_cols = "id,record_id,scan_time,label,report,elapsed,kb_text,truncated,is_online_mode,sustain_data"
+    select_cols = "id,record_id,scan_time,created_at,label,report,elapsed,kb_text,truncated,is_online_mode,sustain_data"
     all_rows: list[dict] = []
 
     if limit is not None:
@@ -520,7 +561,11 @@ def fetch_cloud_records(
             {
                 "id": int(row.get("record_id") or row.get("id") or 0),
                 "cloud_db_id": row.get("id"),
-                "time": str(row.get("scan_time") or ""),
+                "time": _format_record_time(
+                    row.get("scan_time"),
+                    created_at=row.get("created_at"),
+                    record_id=row.get("record_id"),
+                ),
                 "label": str(row.get("label") or "檢驗紀錄"),
                 "report": str(row.get("report") or ""),
                 "elapsed": float(row.get("elapsed") or 0.0),
@@ -538,7 +583,7 @@ def save_cloud_record(sb_url: str, sb_key: str, username: str, rec: dict) -> tup
     payload = {
         "username": username,
         "record_id": int(rec.get("id") or int(time.time() * 1000)),
-        "scan_time": str(rec.get("time") or _now_tw_str("%H:%M:%S")),
+        "scan_time": _format_record_time(rec.get("time"), record_id=rec.get("id")) or _now_tw_str("%Y/%m/%d %H:%M:%S"),
         "label": str(rec.get("label") or "檢驗紀錄"),
         "report": str(rec.get("report") or ""),
         "elapsed": float(rec.get("elapsed") or 0.0),
@@ -2030,7 +2075,7 @@ def build_full_markdown_export(
 ) -> str:
     """組合包含分析時間、10 顆星總評、4 張 KPI、4 大永續維度、4 項環境足跡與報告正文的完整 Markdown 檔"""
     elapsed = float(record.get("elapsed") or 0.0)
-    scan_time = str(record.get("time") or "").strip()
+    scan_time = _format_record_time(record.get("time"), record_id=record.get("id"))
     is_unrated = bool(star_info.get("is_unrated"))
     is_partial = bool(star_info.get("is_partial"))
     total_s = int(star_info.get("total_stars", 0))
@@ -2129,7 +2174,7 @@ def _build_export_poster_html(
 ) -> str:
     """組合與畫面風格一致、從「分析完成」至「完整報告」的 1040px 寬版靜態海報 HTML（不含評分說明按鈕）"""
     elapsed = float(record.get("elapsed") or 0.0)
-    scan_time = str(record.get("time") or "").strip()
+    scan_time = _format_record_time(record.get("time"), record_id=record.get("id"))
     is_cert = bool(star_info.get("is_certified"))
     is_unrated = bool(star_info.get("is_unrated"))
     is_partial = bool(star_info.get("is_partial"))
@@ -2318,7 +2363,7 @@ def render_report_png_export_button(
 ) -> None:
     """渲染純前端高畫質長截圖匯出按鈕（將分析完成狀態、評分卡片、永續維度、足跡條與完整報告一鍵存成 PNG）"""
     poster_inner = _build_export_poster_html(record, report_text, kpi, sdata, star_info)
-    file_ts = re.sub(r"[^0-9]", "", str(record.get("time", ""))) or _now_tw_str("%H%M%S")
+    file_ts = re.sub(r"[^0-9]", "", _format_record_time(record.get("time"), record_id=record.get("id"))) or _now_tw_str("%Y%m%d%H%M%S")
     png_filename_js = json.dumps(f"服飾永續檢驗報告_{file_ts}.png", ensure_ascii=False)
     rec_uid = re.sub(r"[^0-9a-zA-Z_-]", "", str(record.get("id", "0")))
     btn_id = f"gwPngBtn_{rec_uid}"
@@ -2916,7 +2961,7 @@ def render_report_dashboard(record: dict) -> None:
     has_sec2 = 2 in sections
     has_core_tabs = len(sections) >= 4 and all(k in sections for k in (1, 3, 4, 5))
 
-    file_ts = re.sub(r"[^0-9]", "", str(record.get("time", ""))) or _now_tw_str("%H%M%S")
+    file_ts = re.sub(r"[^0-9]", "", _format_record_time(record.get("time"), record_id=record.get("id"))) or _now_tw_str("%Y%m%d%H%M%S")
     full_md = build_full_markdown_export(record, report_text, kpi, sdata, star_info)
 
     if has_core_tabs:
@@ -3379,7 +3424,7 @@ def run_ai_analysis(
         snippet = raw_sn[:14] + ("…" if len(raw_sn) > 14 else "")
         return {
             "id": int(time.time() * 1000),
-            "time": _now_tw_str("%H:%M:%S"),
+            "time": _now_tw_str("%Y/%m/%d %H:%M:%S"),
             "label": f"{dot} {snippet}",
             "report": clean_final,
             "elapsed": total_elapsed,
@@ -6861,7 +6906,8 @@ with st.container(border=True, key="gw_left_hist_drawer"):
                     or (rec.get("id") and rec.get("id") == cur_rep.get("id"))
                 )
             )
-            row_label = f"{'▸ ' if is_active_rec else ''}{rec['label']}  \n{rec['time']}"
+            rec_time = _format_record_time(rec.get("time"), record_id=rec.get("id"))
+            row_label = f"{'▸ ' if is_active_rec else ''}{rec['label']}  \n{rec_time}"
             with st.container():
                 if is_active_rec:
                     st.markdown('<span class="gw-hist-active-flag"></span>', unsafe_allow_html=True)
