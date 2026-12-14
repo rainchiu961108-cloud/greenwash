@@ -3471,6 +3471,7 @@ st.session_state.setdefault("auth_feedback", None)
 st.session_state.setdefault("gw_url_input", "")
 st.session_state.setdefault("gw_url_check", None)
 st.session_state.setdefault("gw_url_clear_pending", False)
+st.session_state.setdefault("gw_dock_reset_ver", 0)
 
 KB_FILES, KB_CHUNKS_BY_FILE, KB_WARNINGS = load_local_knowledge_bases(
     KB_FOLDER, get_kb_signature(KB_FOLDER)
@@ -3490,7 +3491,7 @@ def build_about_overlay_html() -> str:
             <header class="ab-overlay-nav">
                 <button type="button" class="gw-nav-about-btn is-back" data-gw-close-about="1">← 返回首頁</button>
                 <div class="top-brand">
-                    <span class="brand-badge">{BRAND_EMBLEM_NAV_HTML}</span>
+                    <button type="button" class="brand-badge gw-home-badge" data-gw-go-home="1" title="回到首頁並清除輸入" aria-label="回到首頁並清除輸入">{BRAND_EMBLEM_NAV_HTML}</button>
                     <span class="brand-title">服飾永續與漂綠檢驗助手</span>
                     <span class="brand-sub">永續專題 ｜ 為何檢驗服飾與防範漂綠</span>
                 </div>
@@ -4045,7 +4046,7 @@ QUIZ_QUESTION_BANK: tuple[dict, ...] = (
 
 # --- 建築質感磨砂玻璃 ＋ 游標聚光邊框 ＋ 真實游標追蹤水波紋 ＋ 零延遲純前端專題層 ＋ 隨機互動問答 ---
 # 防止瀏覽器自動翻譯改寫文字節點導致 React removeChild 崩潰，並將互動引擎直接注入主視窗常駐環境，避免 Streamlit 重繪銷毀 iframe 導致動畫失效
-_GW_FX_VERSION = 19
+_GW_FX_VERSION = 20
 _PARENT_FX_HTML_TEMPLATE = """
     <script>
     (function() {
@@ -5007,6 +5008,18 @@ _PARENT_FX_HTML_TEMPLATE = """
                 on(doc, "click", function(e) {
                     var t = e.target && e.target.closest ? e.target : null;
                     if (!t) return;
+                    var goHomeBtn = t.closest("[data-gw-go-home]");
+                    if (goHomeBtn) {
+                        e.preventDefault();
+                        closeAnyPopover();
+                        if (doc.body && doc.body.classList.contains("gw-about-open")) closeAbout();
+                        if (doc.body && doc.body.classList.contains("gw-quiz-open")) closeQuiz();
+                        if (doc.body && doc.body.classList.contains("gw-hist-open")) closeHistory();
+                        try { win.scrollTo({ top: 0, behavior: "smooth" }); } catch (err) {}
+                        var hiddenHome = doc.querySelector(".st-key-gw_go_home_btn button") || doc.querySelector(".st-key-gw_home_trigger_wrap button");
+                        if (hiddenHome) hiddenHome.click();
+                        return;
+                    }
                     var openBtn = t.closest("[data-gw-open-about]");
                     if (openBtn) {
                         e.preventDefault();
@@ -5298,6 +5311,24 @@ section[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!i
   width:36px;height:36px;border-radius:10px;
   display:inline-flex;align-items:center;justify-content:center;
   background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.24);font-size:1.1rem;flex-shrink:0
+}
+button.brand-badge.gw-home-badge{
+  padding:0;margin:0;cursor:pointer;appearance:none;-webkit-appearance:none;
+  transition:background .18s ease,border-color .18s ease,transform .15s ease,box-shadow .18s ease;
+}
+button.brand-badge.gw-home-badge:hover{
+  background:rgba(255,255,255,.24);border-color:rgba(255,236,194,.62);
+  transform:translateY(-1px);box-shadow:0 4px 12px rgba(34,40,48,.18);
+}
+button.brand-badge.gw-home-badge:active{transform:scale(.94)}
+button.brand-badge.gw-home-badge:focus-visible{
+  outline:2px solid rgba(255,236,194,.85);outline-offset:2px;
+}
+[data-testid="stLayoutWrapper"]:has(> .st-key-gw_home_trigger_wrap),
+.st-key-gw_home_trigger_wrap{
+  position:fixed!important;left:-9999px!important;top:-9999px!important;
+  width:1px!important;height:1px!important;overflow:hidden!important;
+  opacity:0!important;pointer-events:none!important;margin:0!important;padding:0!important;
 }
 .brand-logo-img{width:22px;height:22px;display:block;object-fit:contain}
 .brand-title{margin:0;font-size:clamp(1.0rem,.62rem + .65vw,1.22rem);font-weight:700;letter-spacing:.2px;color:#FFFFFF;line-height:1.25}
@@ -6609,6 +6640,23 @@ def _cb_select_report(rec: dict) -> None:
     st.session_state["current_report"] = rec
 
 
+def _cb_go_home() -> None:
+    """點擊品牌衣服圖示回首頁：切回首頁說明畫面並清除底部所有輸入（保留登入狀態與歷史紀錄）"""
+    st.session_state["current_report"] = None
+    st.session_state["gw_url_input"] = ""
+    st.session_state["gw_url_check"] = None
+    st.session_state["gw_url_clear_pending"] = False
+    old_ver = int(st.session_state.get("gw_dock_reset_ver", 0))
+    st.session_state["gw_dock_reset_ver"] = old_ver + 1
+    for old_key in (
+        f"unified_uploader_{old_ver}",
+        f"gw_enable_camera_{old_ver}",
+        f"gw_camera_input_{old_ver}",
+        f"gw_claim_text_{old_ver}",
+    ):
+        st.session_state.pop(old_key, None)
+
+
 auth_user: str | None = st.session_state.get("auth_user")
 cloud_history: list[dict] = st.session_state.get("cloud_history", [])
 is_unlimited_user = is_unlimited_history_user(auth_user, UNLIMITED_HISTORY_USERS)
@@ -6627,7 +6675,7 @@ with nav_brand:
         f"""
         <span class="top-nav-anchor"></span>
         <div class="top-brand">
-            <span class="brand-badge">{BRAND_EMBLEM_NAV_HTML}</span>
+            <button type="button" class="brand-badge gw-home-badge" data-gw-go-home="1" title="回到首頁並清除輸入" aria-label="回到首頁並清除輸入">{BRAND_EMBLEM_NAV_HTML}</button>
             <span class="brand-title">服飾永續與漂綠檢驗助手</span>
             <span class="brand-sub">核對成分認證 · 解析混紡回收 · 漂綠七宗罪查核</span>
         </div>
@@ -6741,13 +6789,21 @@ with nav_info:
 
 # --- 上方主舞台佔位區（報告結果／雙核心評分說明置於視覺主角位置；固定容器鍵與順序避免重繪錯位） ---
 stage_container = st.container(key="gw_main_stage")
+with st.container(key="gw_home_trigger_wrap"):
+    st.button("回到首頁", key="gw_go_home_btn", on_click=_cb_go_home)
 
 # --- 底部 Gemini 風格細長懸浮玻璃膠囊指令列（長橢圓 ＋ 網址／上傳／拍照、單行文案與水波紋主按鈕） ---
 if st.session_state.pop("gw_url_clear_pending", False):
     st.session_state["gw_url_input"] = ""
     st.session_state["gw_url_check"] = None
 
-n_uploaded = len(st.session_state.get("unified_uploader") or [])
+dock_ver = int(st.session_state.get("gw_dock_reset_ver", 0))
+uploader_key = f"unified_uploader_{dock_ver}"
+camera_toggle_key = f"gw_enable_camera_{dock_ver}"
+camera_input_key = f"gw_camera_input_{dock_ver}"
+claim_input_key = f"gw_claim_text_{dock_ver}"
+
+n_uploaded = len(st.session_state.get(uploader_key) or [])
 cur_url_raw = str(st.session_state.get("gw_url_input", "")).strip()
 cur_url_check = st.session_state.get("gw_url_check")
 url_check_matches = bool(
@@ -6818,11 +6874,11 @@ with st.container(border=True, key="gw_bottom_dock"):
                 uploader_label,
                 type=["jpg", "jpeg", "png", "webp"],
                 accept_multiple_files=True,
-                key="unified_uploader",
+                key=uploader_key,
             )
             st.divider()
-            enable_camera = st.toggle("📷 現場相機拍攝（適合手機逛街實測）", value=False)
-            camera_photo = st.camera_input("對準衣物水洗標或吊牌拍照") if enable_camera else None
+            enable_camera = st.toggle("📷 現場相機拍攝（適合手機逛街實測）", value=False, key=camera_toggle_key)
+            camera_photo = st.camera_input("對準衣物水洗標或吊牌拍照", key=camera_input_key) if enable_camera else None
 
             raw_inputs = list(uploaded_files or [])
             if camera_photo is not None:
@@ -6846,6 +6902,7 @@ with st.container(border=True, key="gw_bottom_dock"):
         text_placeholder = "貼上品牌宣傳文案或賣場規格（點左側 ＋ 傳水洗標、拍照或貼網址）"
         claim_text = st.text_input(
             "品牌宣傳文案或賣場規格",
+            key=claim_input_key,
             placeholder=text_placeholder,
             max_chars=MAX_CLAIM_CHARS,
             label_visibility="collapsed",
