@@ -85,10 +85,10 @@ MAX_OUTPUT_TOKENS = 32768  # 拉高單次輸出總上限（含思考與正文）
 KB_FOLDER = os.path.join(BASE_DIR, "kb_docs")
 KB_CHUNK_SIZE = 350
 KB_PER_FILE_LIMIT = 1800  # 3 份合計約 5,400 字，降低免費版伺服器輸入負載與拒絕機率
-IMG_MAX_SIZE = (1280, 1280)
-IMG_FALLBACK_SIZE = (960, 960)
-IMG_JPEG_QUALITY = 84
-IMG_TARGET_MAX_BYTES = 180 * 1024  # 單圖上限 180KB，保留微小洗標符號清晰度，超過自動二次輕量化
+IMG_MAX_SIZE = (1440, 1440)
+IMG_FALLBACK_SIZE = (1120, 1120)
+IMG_JPEG_QUALITY = 86
+IMG_TARGET_MAX_BYTES = 320 * 1024  # 單圖上限 320KB，保留微小洗標符號清晰度，超過自動二次輕量化
 MAX_IMAGES = 6
 MAX_CLAIM_CHARS = 1500
 STREAM_UPDATE_INTERVAL = 0.12  # 串流畫面節流間隔（秒），減少瀏覽器頻繁重繪
@@ -112,7 +112,7 @@ _REASON_HINT_RE = re.compile(
 _INTERNAL_TRACK_RE = re.compile(r"[（(]\s*(?:屬於?|屬|歸類為?|為)?\s*【?\s*軌道\s*[AB]\s*】?\s*[）)]")
 _EXPORT_TAB_REF_RE = re.compile(r"([（(]\s*詳見\s*)[「『]混紡回收[」』]\s*分頁(\s*[）)])")
 _EXPORT_ADJ_PUNCT_RE = re.compile(r"([」』）】》；，、：。！？])(?=(?:<[^>]+>)*[「『（【《])")
-_ZH_TW_TYPO_REPLACEMENTS = (("機械開松", "機械開鬆"), ("開松", "開鬆"), ("拉鏈", "拉鍊"))
+_ZH_TW_TYPO_REPLACEMENTS = (("機械開松", "機械開鬆"), ("開松", "開鬆"), ("拉鏈", "拉鍊"), ("塑料", "塑膠"))
 _EN_TERM_RE = re.compile(r"[A-Za-z0-9\-]{2,}")
 _ZH_TERM_RE = re.compile(r"[\u4e00-\u9fff]{2,4}")
 _SEC_HEADER_RE = re.compile(r"(?m)^###\s*([1-5])[\.、\s]")
@@ -243,7 +243,7 @@ BASE_SYSTEM_PROMPT = """你是專業的「服飾消費品漂綠審查員」。�
      - 當沒看到產地、水洗標或認證證書時，請使用客觀措辭「**目前提供之畫面尚未見……**」（純網頁連結請改用「**目前頁面尚未顯示……**」），絕不直接武斷指控賣家刻意隱瞞；若文案有提及認證（如 GRS）但圖片未附上證書，請於第 1 區或第 4 區加註一句「📸 **防誤判補件提醒**：建議確認賣場頁面下方是否另有附證書或產地標示，補件重測結果會更精準」。
      - 遇手工升級再造（Upcycling／零廢棄舊衣再製）品牌時，須正面肯定其舊衣再造與在地工藝投入（零散回收批次實務上本就較難取得 GRS 工廠驗證），客觀指出法定纖維百分比與防潑水是否無氟（PFAS-Free）缺口即可；若官網僅列全館通用保養警語（如「若含白色拼接建議乾洗」），須註明屬通用提醒而非斷定本件必送乾洗。
 9. **洗標精準判讀、材料科學與台灣視角防呆（極重要）**：
-   - **洗標逐一核對與零矛盾**：逐一確認圖片中所有洗滌圖示與文字（水盆內有無手掌、熨斗有無打叉或下方墊布波浪線、圓圈 `P` 下方有無橫線、晾乾方框左上角有無陰涼處斜線），嚴禁腦補未標示之水溫（如 40°C）或漏看「勿熨燙」；**水盆底線規則**：水盆下方**無橫線**＝標準洗滌（一般機洗）、**1 條橫線**＝弱速／輕柔洗、**2 條橫線**＝極弱速洗（嚴禁把無橫線的 `40°` 水盆誤寫為「弱速機洗」）；**熨斗點數規則**：必須細數熨斗內黑點數——**1 個點（•）＝低溫熨燙（最高 110°C）**、**2 個點（••）＝中溫熨燙（最高 150°C）**、**3 個點（•••）＝高溫熨燙（最高 200°C）**、打叉＝不可熨燙（嚴禁把單點誤判為中溫熨燙）；**外銷純英文標籤**：若標籤全為英文無中文，第 4 區「水洗標或規格細節檢核」不得寫「未出現中英文漏印」，應如實說明英文標示清晰完整（並可備註若於台灣市售依法須另附中文洗標）；若圖示與文字矛盾（如英文寫 `HAND WASH` 但水盆無手掌），須明確指出；第 5 區洗護建議不得違反圖片洗標限制（標示手洗且不可脫水時，不得建議機洗）。
+   - **洗標逐一核對與零矛盾**：逐一確認圖片中所有洗滌圖示與文字（水盆內有無手掌、熨斗有無打叉或下方墊布波浪線、圓圈 `P` 下方有無橫線、晾乾方框左上角有無陰涼處斜線），嚴禁腦補未標示之水溫（如 40°C）或漏看「勿熨燙」；**水盆底線規則**：水盆下方**無橫線**＝標準洗滌（一般機洗）、**1 條橫線**＝弱速／輕柔洗、**2 條橫線**＝極弱速洗（嚴禁把無橫線的 `40°` 水盆誤寫為「弱速機洗」）；**熨斗點數規則**：絕不可因材質是純棉就憑常識猜測中溫！必須嚴格依實際畫面中熨斗內的黑點數量與排列判定——**正中央僅有孤立 1 顆黑點（•）＝低溫熨燙（最高 110°C）**、**左右並排 2 顆黑點（••）＝中溫熨燙（最高 150°C）**、**3 顆黑點（•••）＝高溫熨燙（最高 200°C）**、打叉＝不可熨燙（嚴禁把正中央單點誤判為中溫雙點）；**外銷純英文標籤**：若標籤全為英文無中文，第 4 區「水洗標或規格細節檢核」不得寫「未出現中英文漏印」，應如實說明英文標示清晰完整（並可備註若於台灣市售依法須另附中文洗標）；若圖示與文字矛盾（如英文寫 `HAND WASH` 但水盆無手掌），須明確指出；第 5 區洗護建議不得違反圖片洗標限制（標示手洗且不可脫水時，不得建議機洗）。
    - **材料與洗護科學精準度**：彈性纖維（Spandex / Elastane）為**極不耐高溫**（約 200°C 即熱裂解，低於聚酯熔點）而非耐高溫；聚酯纖維本身耐熱不易縮水，避免烘乾係為保護印花／塗層／排汗助劑；螢光增白劑會使淺色天然布料偏藍白或色調走樣形成色斑，而非泛黃；含 PU 仿皮塗層之拼接衣物嚴禁盲目建議傳統四氯乙烯乾洗（易硬化龜裂脫皮），未見洗標時須提醒查核第二聯洗標並改由專業洗衣評估精緻濕洗或局部清潔；萊賽爾／天絲（Lyocell / TENCEL™）與棉、麻、鳳梨葉等短纖混紡成針織紗時屬**短纖**（非連續長絲）；萊賽爾濕態強度保留率高（不同於傳統黏膠嫘縈遇水大幅變弱），建議裝洗衣袋輕柔洗主因是減少濕態摩擦造成**表面起毛發白（原纖化）**；附屬配件（如抽繩／拉繩、拉鍊、鈕扣）與獲獎紀錄須嚴格忠於圖片或網頁原文，嚴禁將「抽繩／拉繩」誤寫為「拉鍊」，也不可將一般「設計獲獎」腦補成「設計師聯名款」。
    - **貼身複合內著與壓克力纖維實務回收判定**：胸罩等含鋼圈、泡棉罩杯、背鉤與彈性肩帶且受台灣衛生規範限制之貼身內著，即使主布標示 100% 單一纖維，第 3 區須明確判定「**實務屬第三級（含不可拆異質配件與衛生限制，實務不可回收）**」（可補充說明主布理論上為單一材質）；100% 壓克力纖維（Acrylic / Polyacryl）因加熱易於熔融前分解碳化、缺乏商業閉環再生技術，實務亦須判定「**第三級（實質不可回收死角）**」，**嚴禁**誤歸為第二級同屬性混紡。
    - **台灣消費視角與法規審慎表述**：運輸距離一律以台灣消費者視角評估（美國製造對台灣即屬跨洲遠洋運輸；中國大陸內銷標籤不可自行推論「經海運進口」）；僅拍到領標或屬非商業販售之賽事／活動贈品時，不可武斷直接定罪違法，須註明「目前畫面未見法定中文成分標，請確認內側縫是否另有洗標（若屬市售商品須符合台灣《服飾標示基準》，純無償活動贈品則依實務適用條件而定）」；提及 GOTS（Organic ≥95%、Made with 70–94%，適用各類有機天然纖維）與 GRS（≥20% 認證、≥50% 始得印製終端標誌）須維持門檻正確。
@@ -666,7 +666,7 @@ def compress_image(raw_bytes: bytes) -> bytes:
         if len(data) > IMG_TARGET_MAX_BYTES:
             img.thumbnail(IMG_FALLBACK_SIZE)
             with io.BytesIO() as buf:
-                img.save(buf, format="JPEG", quality=74, optimize=True)
+                img.save(buf, format="JPEG", quality=78, optimize=True)
                 data = buf.getvalue()
         return data
 
@@ -1413,13 +1413,18 @@ def parse_sustain_data(
         raw_val = fields.get(key, "")
         if "|" in raw_val:
             lvl_part, desc_part = raw_val.split("|", 1)
-            return {
-                "level": _norm_level(lvl_part.strip(), valid, default_lvl),
-                "desc": desc_part.strip() or default_desc,
-            }
-        if raw_val:
-            return {"level": _norm_level(raw_val, valid, default_lvl), "desc": default_desc}
-        return {"level": default_lvl, "desc": default_desc}
+            lvl = _norm_level(lvl_part.strip(), valid, default_lvl)
+            desc = desc_part.strip() or default_desc
+        elif raw_val:
+            lvl = _norm_level(raw_val, valid, default_lvl)
+            desc = default_desc
+        else:
+            lvl = default_lvl
+            desc = default_desc
+        for src_typo, dst_tw in _ZH_TW_TYPO_REPLACEMENTS:
+            if src_typo in desc:
+                desc = desc.replace(src_typo, dst_tw)
+        return {"level": lvl, "desc": desc}
 
     # 依報告既有線索準備穩健的預設值與確定性資料狀態推斷
     risk_title = kpi["risk"][0]
@@ -1501,7 +1506,9 @@ def parse_sustain_data(
             microplastic["level"] = "無"
     if water["level"] != "待確認":
         water_desc = water["desc"]
-        if any(t in water_desc for t in ("極低", "耗水低", "低耗水", "省水")) and "高" not in water_desc:
+        if any(t in water_desc for t in ("極低", "耗水極低", "耗水低", "低耗水")) and not any(
+            b in water_desc for b in ("高", "但", "棉花", "水足跡")
+        ):
             water["level"] = "低"
 
     recycling_tier = _split_pair("回收分級", ("第一級", "第二級", "第三級", "暫不評級"), def_tier_lvl, def_rec_desc)
@@ -3300,6 +3307,8 @@ def run_ai_analysis(
         "max_output_tokens": MAX_OUTPUT_TOKENS,
         "thinking_config": types.ThinkingConfig(thinking_budget=active_thinking_budget),
     }
+    if image_bytes_list and hasattr(types, "MediaResolution"):
+        config_kwargs["media_resolution"] = types.MediaResolution.MEDIA_RESOLUTION_HIGH
     if has_source_url and hasattr(types, "UrlContext"):
         config_kwargs["tools"] = [types.Tool(url_context=types.UrlContext())]
     gen_config = types.GenerateContentConfig(**config_kwargs)
