@@ -106,6 +106,9 @@ URL_MIN_TEXT_CHARS = 120
 
 WORD_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 _BR_TAG_RE = re.compile(r"<br\s*/?>", re.IGNORECASE)
+_REASON_HINT_RE = re.compile(
+    r"[（(]\s*3\s*點極簡依據[，,、\s]*每點限\s*1\s*句[、，,\s]*30\s*字以?內\s*[）)]"
+)
 _EN_TERM_RE = re.compile(r"[A-Za-z0-9\-]{2,}")
 _ZH_TERM_RE = re.compile(r"[\u4e00-\u9fff]{2,4}")
 _SEC_HEADER_RE = re.compile(r"(?m)^###\s*([1-5])[\.、\s]")
@@ -249,7 +252,7 @@ BASE_SYSTEM_PROMPT = """你是專業的「服飾消費品漂綠審查員」。�
 - **永續表現分級**：直接寫出 **🏅 A 級（標竿永續）**、**👕 B 級（日常友善）**、**🍂 C 級（權衡待改善）**、**🪨 D 級（高環境負擔）** 或 **❓ 暫不評級（畫面未顯示纖維成分百分比）** ＋ 一句 25 字內超白話主因（例如：「因含無法回收的彈性纖維，拉低整體永續評級」或「100% 純棉好回收且台灣製造，無紅旗的安心日常款」；嚴禁於報告任何位置輸出草葉或幼苗圖示，A 級統一使用 `🏅`、B 級統一使用 `👕`）。
 - **✅ 畫面已確認**：僅列肉眼或網頁確實可見的纖維成分與比例、產地標示、認證標章與編號、洗滌指引（全形分號 `；` 隔開；未見者絕不寫入或臆測；純網址／網購文字模式請改寫為「✅ 頁面已確認」）。
 - **❓ 畫面未顯示**：明確列出本次畫面或網頁未顯示的關鍵資訊（例如「纖維成分百分比、產地、洗滌標示」；純網址／網購文字模式請改寫為「❓ 頁面未顯示」；全齊則填「無明顯缺漏」）。
-- **為什麼給這個評級？（3 點極簡依據，每點限 1 句、30 字內）**：
+- **為什麼給這個評級？**：
   1. **宣傳誠實度**：一句話說明有無誇大環保或名實不符（未主打環保即直寫無漂綠疑慮）。
   2. **材質與回收關鍵**：直接點名哪個材質好回收或不能回收（**只講結果，先不介紹該材質是什麼或回收原理**，文末加註「詳見『混紡回收』分頁」）。
   3. **認證與透明影響**：一句話說明有無國際認證或資訊缺口如何影響等級（不展開科普認證內容）。
@@ -1183,8 +1186,9 @@ def sanitize_no_plant_icons(text: str) -> str:
 
 
 def clean_report_text(text: str, strip_partial: bool = False) -> str:
-    """移除系統摘要區塊、清除 HTML 換行標籤、修復中文標點旁的粗體星號，並順編連貫章節序號與符號淨化"""
+    """移除系統摘要區塊、清除 HTML 換行標籤與多餘寫作提示、修復中文標點旁的粗體星號，並順編連貫章節序號與符號淨化"""
     body = strip_sustain_meta(text, strip_partial=strip_partial)
+    body = _REASON_HINT_RE.sub("", body)
     cleaned = fix_markdown_bold_delimiters(_BR_TAG_RE.sub("；", body))
     return sanitize_no_plant_icons(normalize_section_numbers(cleaned))
 
